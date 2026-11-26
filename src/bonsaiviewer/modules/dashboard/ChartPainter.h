@@ -16,6 +16,7 @@
 #include "ChartData.h"
 
 #include <QColor>
+#include <QImage>
 #include <QPainterPath>
 #include <QRectF>
 #include <QSet>
@@ -83,6 +84,12 @@ QColor itemColour(const ChartDefinition& definition, const ChartResult& result, 
 QString itemTooltip(const ChartDefinition& definition, const ChartResult& result, int item);
 // "Sum of NetSideArea", "Count"...
 QString metricLabel(const ChartDefinition& definition, const QString& role = QStringLiteral("metric"));
+
+// The look of a chart type, to choose it in the Chart Edition window: the
+// type drawn by paintChart on fixed example data (walls, slabs, doors and
+// windows on three storeys), and a sentence of example.
+QImage chartPreview(ChartType type, const QSize& size, const ChartTheme& theme);
+QString chartExample(ChartType type);
 
 } // namespace bonsaiviewer::modules::dashboard
 

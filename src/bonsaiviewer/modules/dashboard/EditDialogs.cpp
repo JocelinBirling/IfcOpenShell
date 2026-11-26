@@ -16,6 +16,7 @@
 #include "../filters/SelectionEditor.h"
 #include "../property_selection/PropertyField.h"
 #include "ChartData.h"
+#include "ChartPainter.h"
 #include "DashboardStore.h"
 
 #include <algorithm>
@@ -27,8 +28,10 @@
 #include <QGroupBox>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPixmap>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScreen>
@@ -183,13 +186,26 @@ ChartEditDialog::ChartEditDialog(const EditContext& context,
     name_edit_ = new QLineEdit(definition_.name, left);
     description_edit_ = new QLineEdit(definition_.description, left);
     type_combo_ = new QComboBox(left);
+    type_combo_->setIconSize(QSize(48, 32));
+    const ChartTheme theme = ChartTheme::screen(palette());
     for (ChartType type : allChartTypes()) {
-        type_combo_->addItem(chartTypeLabel(type), int(type));
+        // A small drawing of the type on example data helps to choose it.
+        type_combo_->addItem(QIcon(QPixmap::fromImage(chartPreview(type, QSize(96, 64), theme))), chartTypeLabel(type), int(type));
     }
     type_combo_->setCurrentIndex(std::max(0, type_combo_->findData(int(definition_.type))));
     identity->addRow("Name", name_edit_);
     identity->addRow("Description", description_edit_);
     identity->addRow("Chart type", type_combo_);
+    // The chosen type, larger, with an example of what it shows.
+    auto* preview_row = new QHBoxLayout();
+    preview_image_ = new QLabel(left);
+    preview_image_->setFixedSize(240, 150);
+    preview_text_ = new QLabel(left);
+    preview_text_->setWordWrap(true);
+    preview_text_->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    preview_row->addWidget(preview_image_);
+    preview_row->addWidget(preview_text_, 1);
+    identity->addRow("", preview_row);
     left_layout->addLayout(identity);
 
     auto* fields_box = new QGroupBox("Fields", left);
@@ -276,12 +292,19 @@ ChartEditDialog::ChartEditDialog(const EditContext& context,
         // The fields that still apply are kept (shared role keys).
         storeFields();
         definition_.type = static_cast<ChartType>(type_combo_->currentData().toInt());
+        updatePreview();
         rebuildFields();
         validate();
     });
     connect(filter_check_, &QCheckBox::toggled, selection_editor_, &QWidget::setEnabled);
     rebuildFields();
+    updatePreview();
     validate();
+}
+
+void ChartEditDialog::updatePreview() {
+    preview_image_->setPixmap(QPixmap::fromImage(chartPreview(definition_.type, preview_image_->size(), ChartTheme::screen(palette()))));
+    preview_text_->setText(QString("<b>%1</b><br>%2").arg(chartTypeLabel(definition_.type).toHtmlEscaped(), chartExample(definition_.type).toHtmlEscaped()));
 }
 
 void ChartEditDialog::storeFields() {

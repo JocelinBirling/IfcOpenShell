@@ -16,6 +16,7 @@
 #include <cmath>
 #include <numeric>
 #include <QFontMetricsF>
+#include <QImage>
 #include <QPainter>
 #include <QPalette>
 #include <QtMath>
@@ -965,6 +966,130 @@ std::vector<ChartHit> paintChart(QPainter& painter,
     }
     painter.restore();
     return hits;
+}
+
+} // namespace bonsaiviewer::modules::dashboard
+
+namespace bonsaiviewer::modules::dashboard {
+
+namespace {
+
+ChartField sampleField(ChartField::Source source, const QString& property = {}) {
+    ChartField field;
+    field.source = source;
+    field.property = property;
+    return field;
+}
+
+} // namespace
+
+QString chartExample(ChartType type) {
+    switch (type) {
+    case ChartType::Bubble:
+        return "One bubble per storey: net area (X), volume (Y), element count (size).";
+    case ChartType::Histogram:
+        return "How the lengths of the walls are spread, in ranges.";
+    case ChartType::BigNumber:
+        return "The total net area of the slabs of the model.";
+    case ChartType::Gauge:
+        return "The area of the slabs modelled, against a target.";
+    case ChartType::Pie:
+        return "The share of each IfcClass in the model.";
+    case ChartType::TreeMap:
+        return "The elements of each storey, then of each IfcClass.";
+    case ChartType::PivotTable:
+        return "The element count per IfcClass (rows) and per storey (columns).";
+    case ChartType::Table:
+        return "The area summed per storey and per IfcClass.";
+    case ChartType::Text:
+        return "A note or a heading on the dashboard.";
+    case ChartType::Filter:
+        return "Pick storeys: every chart of the dashboard keeps their elements only.";
+    }
+    return {};
+}
+
+QImage chartPreview(ChartType type, const QSize& size, const ChartTheme& theme) {
+    // Fixed example data: 40 elements of four classes on three storeys,
+    // with an area, a volume and a length.
+    using Source = ChartField::Source;
+    const QStringList classes{"IfcWall", "IfcSlab", "IfcDoor", "IfcWindow"};
+    const QStringList storeys{"Level 0", "Level 1", "Level 2"};
+    std::vector<ChartRecord> elements;
+    for (std::uint32_t i = 1; i <= 40; ++i) {
+        const int c = static_cast<int>((i * 7) % 11 % classes.size());
+        elements.push_back({i, {classes[c], storeys[static_cast<int>(i % storeys.size())], 2.0 + (i * 13) % 17, 1.0 + (i * 5) % 7, 1.0 + (i * 11) % 23}});
+    }
+    // Each role of the type reads one column of the example data.
+    ChartDefinition definition;
+    definition.type = type;
+    definition.aggregation = Aggregation::Sum;
+    definition.target = 600;
+    definition.colour_per_bar = false;
+    definition.text = "Dashboard note:\nlevels 1 and 2 to check.";
+    std::vector<std::pair<QString, int>> mapping;
+    switch (type) {
+    case ChartType::Bubble:
+        mapping = {{"entity", 1}, {"x", 2}, {"y", 3}, {"group", 1}};
+        break;
+    case ChartType::Histogram:
+        mapping = {{"value", 4}};
+        break;
+    case ChartType::BigNumber:
+    case ChartType::Gauge:
+        mapping = {{"metric", 2}};
+        break;
+    case ChartType::Pie:
+        definition.aggregation = Aggregation::Count;
+        mapping = {{"dimension", 0}};
+        break;
+    case ChartType::TreeMap:
+        definition.aggregation = Aggregation::Count;
+        mapping = {{"dimension", 1}, {"subdimension", 0}};
+        break;
+    case ChartType::PivotTable:
+        definition.aggregation = Aggregation::Count;
+        mapping = {{"rows", 0}, {"columns", 1}};
+        break;
+    case ChartType::Table:
+        mapping = {{"dimension", 1}, {"subdimension", 0}, {"metric", 2}};
+        break;
+    case ChartType::Filter:
+        mapping = {{"dimension", 1}};
+        break;
+    case ChartType::Text:
+        break;
+    }
+    std::vector<QString> roles;
+    for (const auto& [role, column] : mapping) {
+        roles.push_back(role);
+        definition.fields.insert(role, column == 0 ? sampleField(Source::IfcClass) : column == 1 ? sampleField(Source::IfcBuildingStorey)
+                                                                                                 : sampleField(Source::Property, column == 2 ? "Area" : column == 3 ? "Volume"
+                                                                                                                                                                    : "Length"));
+    }
+    std::vector<ChartRecord> records;
+    for (const ChartRecord& element : elements) {
+        ChartRecord record{element.object_id, {}};
+        for (const auto& entry : mapping) {
+            record.values.push_back(element.values[static_cast<size_t>(entry.second)]);
+        }
+        records.push_back(record);
+    }
+    const ChartResult result = computeChart(definition, roles, records);
+
+    QImage image(size, QImage::Format_ARGB32_Premultiplied);
+    image.fill(theme.background);
+    QPainter painter(&image);
+    QFont font = painter.font();
+    font.setPixelSize(std::max(5, size.height() / 13));
+    painter.setFont(font);
+    ChartPaintState state;
+    if (type == ChartType::Filter) {
+        state.checked.insert("Level 1");
+    }
+    paintChart(painter, QRectF(QPointF(0, 0), QSizeF(size)).adjusted(1, 1, -1, -1), definition, &result, state, theme);
+    painter.end();
+    return image;
 }
 
 } // namespace bonsaiviewer::modules::dashboard

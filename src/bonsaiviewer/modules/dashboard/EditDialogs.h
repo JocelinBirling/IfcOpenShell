@@ -80,6 +80,8 @@ class ChartEditDialog : public components::Dialog {
     void rebuildFields();
     void storeFields();
     void validate();
+    // The drawing and the example of the chosen type.
+    void updatePreview();
 
     const EditContext& context_;
     ChartDefinition definition_;
@@ -88,6 +90,8 @@ class ChartEditDialog : public components::Dialog {
     QLineEdit* name_edit_ = nullptr;
     QLineEdit* description_edit_ = nullptr;
     QComboBox* type_combo_ = nullptr;
+    QLabel* preview_image_ = nullptr;
+    QLabel* preview_text_ = nullptr;
     QFormLayout* fields_layout_ = nullptr;
     QMap<QString, FieldEditor*> field_editors_;
     QLabel* aggregation_label_ = nullptr;

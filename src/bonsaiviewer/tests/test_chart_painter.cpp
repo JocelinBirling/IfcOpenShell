@@ -145,6 +145,25 @@ int main(int argc, char** argv) {
           "a message has no element");
     painter.end();
     check(paletteColour("superset", 0) != paletteColour("superset", 1), "a palette has distinct colours");
+    // The previews of the Chart Edition window: a drawing and an example per type.
+    for (ChartType type : allChartTypes()) {
+        const ChartTheme theme = ChartTheme::print();
+        for (const QSize size : {QSize(96, 64), QSize(240, 150)}) {
+            const QImage preview = chartPreview(type, size, theme);
+            int drawn = 0;
+            for (int y = 0; y < preview.height(); ++y) {
+                for (int x = 0; x < preview.width(); ++x) {
+                    drawn += preview.pixelColor(x, y) != theme.background ? 1 : 0;
+                }
+            }
+            check(preview.size() == size && drawn > size.width() * size.height() / 100,
+                  QString("%1: the preview %2 px wide is drawn").arg(chartTypeLabel(type)).arg(size.width()));
+            if (!out.isEmpty() && size.width() == 240) {
+                preview.save(QDir(out).filePath("preview_" + chartTypeKey(type) + ".png"));
+            }
+        }
+        check(!chartExample(type).isEmpty(), QString("%1 has an example").arg(chartTypeLabel(type)));
+    }
     // Long lists: cut in the PDF, scrolled on screen.
     for (ChartType type : {ChartType::Table, ChartType::PivotTable, ChartType::Filter}) {
         ChartDefinition definition;
