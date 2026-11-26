@@ -1,0 +1,211 @@
+// This file was generated with the assistance of an AI coding tool.
+// The Dashboards tree and its JSON (target bonsaiviewer_dashboard_model_tests).
+#include "modules/dashboard/DashboardModel.h"
+
+#include <iostream>
+#include <QJsonDocument>
+
+using namespace bonsaiviewer::modules::dashboard;
+
+namespace {
+
+int failures = 0, checks = 0;
+
+void check(bool ok, const QString& what) {
+    ++checks;
+    if (!ok) {
+        ++failures;
+        std::cerr << "FAILED: " << what.toStdString() << "\n";
+    }
+}
+
+ChartDocument chart(const QString& id, const QString& folder, const QString& name) {
+    ChartDocument document;
+    document.id = id;
+    document.folder_id = folder;
+    document.definition.name = name;
+    document.definition.type = ChartType::PivotTable;
+    ChartField rows;
+    rows.source = ChartField::Source::IfcBuildingStorey;
+    ChartField columns;
+    columns.source = ChartField::Source::IfcClass;
+    ChartField metric;
+    metric.source = ChartField::Source::Property;
+    metric.pset = "Qto_WallBaseQuantities";
+    metric.property = "NetSideArea";
+    document.definition.fields.insert("rows", rows);
+    document.definition.fields.insert("columns", columns);
+    document.definition.fields.insert("metric", metric);
+    document.definition.aggregation = Aggregation::Average;
+    document.definition.sort = SortOrder::Ascending;
+    document.definition.x_title = "Storeys";
+    document.definition.palette = "warm";
+    document.definition.bins = 12;
+    document.definition.target = 250;
+    document.definition.text = "Note";
+    document.definition.selection.facets.push_back(bonsaiviewer::services::IdsFacet::entity("IFCWALL"));
+    return document;
+}
+
+DashboardDocument dashboard(const QString& id, const QString& folder, const QString& name, const std::vector<std::vector<QString>>& rows) {
+    DashboardDocument document;
+    document.id = id;
+    document.folder_id = folder;
+    document.definition.name = name;
+    document.definition.title = name + " title";
+    document.definition.subtitle = "A subtitle";
+    for (const auto& charts : rows) {
+        DashboardRow row;
+        row.layout = charts.size() > 1 ? DashboardRow::Layout::TwoOne : DashboardRow::Layout::One;
+        row.chart_ids = charts;
+        document.definition.rows.push_back(row);
+    }
+    return document;
+}
+
+// root: f1 { c1, d1 [c1 | c1, c3], f2 { c2 } }, c3
+DashboardTree sampleTree() {
+    DashboardTree tree;
+    tree.folders.push_back({"f1", "Folder", ""});
+    tree.folders.push_back({"f2", "Sub", "f1"});
+    tree.charts.push_back(chart("c1", "f1", "Areas"));
+    tree.charts.push_back(chart("c2", "f2", "Counts"));
+    tree.charts.push_back(chart("c3", "", "Root chart"));
+    tree.dashboards.push_back(dashboard("d1", "f1", "Board", {{"c1"}, {"c1", "c3"}}));
+    return tree;
+}
+
+} // namespace
+
+int main() {
+    const DashboardTree tree = sampleTree();
+
+    // JSON round trip of the whole tree.
+    {
+        const QJsonObject json = treeToJson(tree);
+        DashboardTree back;
+        QString error;
+        check(treeFromJson(QJsonDocument::fromJson(QJsonDocument(json).toJson()).object(), back, error),
+              "the tree reads back");
+        check(back.folders.size() == 2 && back.charts.size() == 3 && back.dashboards.size() == 1,
+              "every node reads back");
+        const ChartDocument* c1 = back.chart("c1");
+        check(c1 != nullptr && c1->definition.type == ChartType::PivotTable, "the chart type reads back");
+        check(c1 && c1->definition.field("metric").property == "NetSideArea" &&
+                  c1->definition.field("metric").pset == "Qto_WallBaseQuantities",
+              "a property field reads back");
+        check(c1 && c1->definition.field("rows").source == ChartField::Source::IfcBuildingStorey,
+              "a category field reads back");
+        check(c1 && c1->definition.aggregation == Aggregation::Average && c1->definition.sort == SortOrder::Ascending,
+              "the aggregation and the sort read back");
+        check(c1 && c1->definition.x_title == "Storeys" && c1->definition.palette == "warm" &&
+                  c1->definition.bins == 12 && c1->definition.target == 250 && c1->definition.text == "Note",
+              "the options read back");
+        check(c1 && c1->definition.selection.facets.size() == 1 &&
+                  c1->definition.selection.facets.front().name.simple == "IFCWALL",
+              "the IDS filter reads back");
+        const DashboardDocument* d1 = back.dashboard("d1");
+        check(d1 && d1->definition.rows.size() == 2 && d1->definition.rows[1].layout == DashboardRow::Layout::TwoOne &&
+                  d1->definition.rows[1].chart_ids == std::vector<QString>({"c1", "c3"}),
+              "the rows of a dashboard read back");
+        check(d1 && d1->definition.subtitle == "A subtitle", "the subtitle reads back");
+        check(back.folder("f2") && back.folder("f2")->parent_id == "f1", "the folder parents read back");
+    }
+    {
+        DashboardTree back;
+        QString error;
+        check(!treeFromJson(QJsonObject{{"format", "bonsaiviewer-table"}}, back, error) && !error.isEmpty(),
+              "another format is refused");
+        check(!treeFromJson(QJsonObject{{"format", "bonsaiviewer-dashboards"}, {"version", 99}}, back, error),
+              "a newer version is refused");
+    }
+    {
+        // A row cannot hold more charts than its layout.
+        DashboardDocument board = dashboard("d", "", "B", {});
+        DashboardRow row;
+        row.layout = DashboardRow::Layout::One;
+        row.chart_ids = {"a", "b"};
+        board.definition.rows.push_back(row);
+        const DashboardDocument back = dashboardFromJson(dashboardToJson(board));
+        check(back.definition.rows.front().chart_ids.size() == 1, "a one-chart row keeps one chart");
+    }
+
+    // Names.
+    check(tree.nameTaken("f1", "areas"), "names are unique in a folder, whatever the case");
+    check(!tree.nameTaken("f2", "Areas"), "the same name in another folder is free");
+    check(!tree.nameTaken("f1", "Areas", "c1"), "a node does not collide with itself");
+    check(tree.uniqueName("f1", "Areas") == "Areas 2", "a free name is proposed");
+
+    // Removal.
+    {
+        DashboardTree copy = tree;
+        copy.remove("c1");
+        check(copy.chart("c1") == nullptr, "a chart is removed");
+        const auto& rows = copy.dashboard("d1")->definition.rows;
+        check(rows.size() == 2 && rows[0].chart_ids.empty() && rows[1].chart_ids == std::vector<QString>({"c3"}),
+              "a removed chart leaves the rows, the rows stay");
+    }
+    {
+        DashboardTree copy = tree;
+        copy.remove("f1");
+        check(copy.folders.empty() && copy.dashboards.empty() && copy.charts.size() == 1 && copy.chart("c3"),
+              "a folder takes its subtree");
+    }
+    check(tree.folderIsInSubtree("f2", "f1") && !tree.folderIsInSubtree("f1", "f2"), "the folder subtree");
+
+    // Export of a node.
+    {
+        const DashboardTree node = extractNode(tree, "f1");
+        check(node.folders.size() == 2 && node.folder("f1")->parent_id.isEmpty(), "the exported folder is a root");
+        check(node.charts.size() == 3, "the export holds the charts of the subtree and the ones the dashboards show");
+        check(node.chart("c3") && node.chart("c3")->folder_id == "f1", "a linked chart goes beside its dashboard");
+    }
+    {
+        const DashboardTree node = extractNode(tree, "d1");
+        check(node.dashboards.size() == 1 && node.charts.size() == 2 && node.folders.empty(),
+              "a dashboard is exported with its charts");
+        check(node.dashboard("d1")->folder_id.isEmpty(), "the exported dashboard is a root");
+    }
+    {
+        const DashboardTree node = extractNode(tree, "c2");
+        check(node.charts.size() == 1 && node.chart("c2")->folder_id.isEmpty(), "a chart alone");
+    }
+
+    // Import: new ids, references kept, roots in the target folder.
+    {
+        DashboardTree target = tree;
+        const DashboardTree node = extractNode(tree, "d1");
+        const auto roots = mergeTree(target, node, "f2");
+        check(target.dashboards.size() == 2 && target.charts.size() == 5, "the import adds the nodes");
+        check(roots.size() == 3, "the roots of the import");
+        const DashboardDocument* imported = nullptr;
+        for (const auto& entry : target.dashboards) {
+            if (entry.id != "d1") {
+                imported = &entry;
+            }
+        }
+        check(imported && imported->folder_id == "f2", "the imported dashboard is in the target folder");
+        bool remapped = imported != nullptr;
+        for (const auto& row : imported ? imported->definition.rows : std::vector<DashboardRow>{}) {
+            for (const QString& id : row.chart_ids) {
+                const ChartDocument* linked = target.chart(id);
+                remapped = remapped && id != "c1" && id != "c3" && linked && linked->folder_id == "f2";
+            }
+        }
+        check(remapped, "the imported dashboard shows the imported charts");
+    }
+    {
+        DashboardTree target = tree;
+        mergeTree(target, extractNode(tree, "c1"), "f1");
+        int areas = 0;
+        for (const auto& entry : target.charts) {
+            if (entry.folder_id == "f1" && entry.definition.name.startsWith("Areas")) {
+                ++areas;
+            }
+        }
+        check(areas == 2 && target.nameTaken("f1", "Areas 2"), "an imported name stays unique in its folder");
+    }
+
+    std::cout << checks - failures << "/" << checks << " checks passed\n";
+    return failures == 0 ? 0 : 1;
+}
