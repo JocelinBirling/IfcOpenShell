@@ -104,6 +104,7 @@ Opened by **Add Chart** or **Edit** on a chart. Fields:
 - **Sort** — ascending / descending on the main value.
 - **X axis title**, **Y axis title** — free text; empty = automatic, derived from the field.
 - **Colour palette** — dropdown of the predefined palettes.
+- **Display** — **Value**, **Percentage of total** or **Value and percentage**: how the values are shown in the labels, the tooltips and the PDF. The percentage (one decimal) is the share of the total of the chart, on its filtered scope (IDS filter, Run on Box and the Filter Charts of the dashboard). Pie, Tree Map, Table (the value column), Pivot Table (cells and totals), Histogram (tooltip: the elements of the bin) and Bubble (tooltip: the size, share of all the sizes) follow it; on a Gauge it is the percentage of the target; Big Number, Text and Filter Chart have no Display option. Saved with the chart (default Value); changing it does not evaluate the chart again.
 - Validation and buttons: **OK** is disabled until the name is filled and every required field of the chart type is set. **OK** saves the chart in the tree and closes the window; **Cancel** discards the changes.
 
 ### Dashboard Edition window
@@ -180,6 +181,7 @@ For every chart, whatever its type:
 - Decided (2026-11-26): a Table, a Pivot Table or a Filter Chart longer than its cell **scrolls** in the Dashboard View (mouse wheel); the PDF, a static rendering, cuts it with "… N more rows".
 - Decided (2026-11-26): the values picked in the Filter Charts are not saved.
 - Decided (2026-11-26): the Dashboard tab has no ribbon band; the Dashboards panel and the Dashboard View open from the Window menu, Refresh and PDF Export are in the panel toolbars.
+- Decided (2026-11-26): a **Display** option of the Chart Edition window shows the values, their percentage of the total (one decimal), or both; the total is taken on the filtered scope of the chart; the Gauge shows the percentage of its target; Big Number, Text and Filter Chart ignore it.
 - Decided (2026-11-26): the Chart type dropdown of the Chart Edition window shows a preview of each type (drawn by the chart renderer on fixed example data) and a sentence of example for the chosen type.
 - Decided (2026-11-26): **Color the 3D Objects Like the Chart** paints in the colour layer of the Color column of the tables (BonsaiViewer07): the last one applied wins.
 
