@@ -65,18 +65,6 @@ QToolButton* makeToolButton(const QString& text, const QString& icon_path, const
     return button;
 }
 
-std::vector<int> stretches(DashboardRow::Layout layout) {
-    switch (layout) {
-    case DashboardRow::Layout::One:
-        return {1};
-    case DashboardRow::Layout::Two:
-        return {1, 1};
-    case DashboardRow::Layout::TwoOne:
-        return {2, 1};
-    }
-    return {1};
-}
-
 QString safeFileName(QString name) {
     name.replace(QRegularExpression(R"([\\/:*?"<>|])"), "_");
     return name.isEmpty() ? QStringLiteral("dashboard") : name;
@@ -549,7 +537,7 @@ void DashboardView::rebuild() {
         }
         for (int r = 0; r < static_cast<int>(rows.size()); ++r) {
             auto* row = new RowWidget(*this, r, canvas_);
-            const auto factors = stretches(rows[r].layout);
+            const auto factors = DashboardRow::weights(rows[r].layout);
             for (int c = 0; c < static_cast<int>(factors.size()); ++c) {
                 QWidget* cell = nullptr;
                 if (c < static_cast<int>(rows[r].chart_ids.size())) {
@@ -764,8 +752,7 @@ void DashboardView::showRowMenu(int row, const QPoint& global) {
     selectRow(row);
     QMenu menu(panel_);
     QMenu* layout_menu = menu.addMenu("Set Layout");
-    for (DashboardRow::Layout layout :
-         {DashboardRow::Layout::One, DashboardRow::Layout::Two, DashboardRow::Layout::TwoOne}) {
+    for (DashboardRow::Layout layout : allLayouts()) {
         QAction* action = layout_menu->addAction(layoutLabel(layout), this, [this, row, layout] { setLayout(row, layout); });
         action->setCheckable(true);
         action->setChecked(board->definition.rows[row].layout == layout);
@@ -862,8 +849,10 @@ void DashboardView::setLayout(int row, DashboardRow::Layout layout) {
         return;
     }
     if (static_cast<int>(board->definition.rows[row].chart_ids.size()) > DashboardRow::capacity(layout) &&
-        !services::popup::confirmation(panel_, "The row holds two charts: the second one leaves the dashboard "
-                                               "(it stays in the tree). Continue?")) {
+        !services::popup::confirmation(panel_, QString("The row holds %1 charts, the layout %2: the last ones leave the "
+                                                       "dashboard (they stay in the tree). Continue?")
+                                                   .arg(board->definition.rows[row].chart_ids.size())
+                                                   .arg(DashboardRow::capacity(layout)))) {
         return;
     }
     editRows([row, layout](std::vector<DashboardRow>& rows) { rows[row].layout = layout; });
@@ -883,19 +872,13 @@ void DashboardView::addChartToRow(int row, const QString& chart_id) {
         });
         return;
     }
-    const DashboardRow& target = board->definition.rows[row];
-    if (static_cast<int>(target.chart_ids.size()) >= DashboardRow::capacity(target.layout) &&
-        target.layout != DashboardRow::Layout::One) {
-        s_.session.setStatusMessage("Dashboard", "The row is full: drop the chart on a chart to replace it");
+    // A free place, else the row grows up to 4 charts.
+    DashboardRow target = board->definition.rows[row];
+    if (!addToRow(target, chart_id)) {
+        s_.session.setStatusMessage("Dashboard", "The row holds 4 charts: drop the chart on a chart to replace it");
         return;
     }
-    editRows([row, &chart_id](std::vector<DashboardRow>& rows) {
-        // A full one-chart row becomes a two-chart row.
-        if (rows[row].layout == DashboardRow::Layout::One && !rows[row].chart_ids.empty()) {
-            rows[row].layout = DashboardRow::Layout::Two;
-        }
-        rows[row].chart_ids.push_back(chart_id);
-    });
+    editRows([row, &target](std::vector<DashboardRow>& rows) { rows[row] = target; });
 }
 
 void DashboardView::pickChartForRow(int row) {
@@ -1035,26 +1018,21 @@ void DashboardView::drop(const QMimeData* mime, QObject* source, int target_row,
         return;
     }
     const QString chart_id = board->definition.rows[from_row].chart_ids[from_column];
+    DashboardRow target;
     if (target_row >= 0) {
-        const DashboardRow& row = board->definition.rows[target_row];
-        if (static_cast<int>(row.chart_ids.size()) >= DashboardRow::capacity(row.layout) &&
-            row.layout != DashboardRow::Layout::One) {
-            s_.session.setStatusMessage("Dashboard", "The row is full: drop the chart on a chart to swap them");
-            return;
-        }
+        target = board->definition.rows[target_row];
+    }
+    if (!addToRow(target, chart_id)) {
+        s_.session.setStatusMessage("Dashboard", "The row holds 4 charts: drop the chart on a chart to swap them");
+        return;
     }
     editRows([=](std::vector<DashboardRow>& rows) {
         rows[from_row].chart_ids.erase(rows[from_row].chart_ids.begin() + from_column);
         if (target_row < 0) {
-            DashboardRow added;
-            added.chart_ids.push_back(chart_id);
-            rows.push_back(added);
-            return;
+            rows.push_back(target);
+        } else {
+            rows[target_row] = target;
         }
-        if (rows[target_row].layout == DashboardRow::Layout::One && !rows[target_row].chart_ids.empty()) {
-            rows[target_row].layout = DashboardRow::Layout::Two;
-        }
-        rows[target_row].chart_ids.push_back(chart_id);
     });
 }
 
@@ -1164,13 +1142,9 @@ bool DashboardView::writePdf(const QString& path, const QString& title, const QS
             writer.newPage();
             y = 0;
         }
-        const auto factors = stretches(row.layout);
-        const double total = std::accumulate(factors.begin(), factors.end(), 0.0);
-        double x = 0;
-        for (size_t c = 0; c < factors.size(); ++c) {
-            const double width = page.width() * factors[c] / total;
-            const QRectF cell(x + 3, y, width - 6, row_height);
-            x += width;
+        const auto cells = rowCells(row.layout, QRectF(0, y, page.width(), row_height), 6);
+        for (size_t c = 0; c < cells.size(); ++c) {
+            const QRectF cell = cells[c];
             if (c >= row.chart_ids.size()) {
                 continue;
             }
