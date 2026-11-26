@@ -142,6 +142,8 @@ For every chart, whatever its type:
 - The **tree (folders, dashboards, charts) and all their configurations are saved with the project** and reloaded at start-up, like the tables (BonsaiViewer07) and the external documents (BonsaiViewer35).
 - **Export (JSON)** on a node writes one `.json` file holding the node and its children (charts with their full configuration, dashboards with their layout); **Import** reads it back. Only configurations are stored, never the model data.
 - On project open, charts are re-evaluated when a dashboard or a chart is displayed (or on **Refresh**), not at load time.
+- Opening a federation (`.ifcfed`) that holds a Dashboards tree **replaces** the current tree with it; a federation without one keeps the current tree.
+- The values picked in the Filter Charts are a run state: they are **not saved** (neither with the project nor in the JSON exports).
 
 ### PDF export
 
@@ -169,8 +171,13 @@ For every chart, whatever its type:
 - Decided (2026-11-22): the tree and the chart / dashboard configurations are saved with the project **and** can be exported / imported as JSON.
 - Decided (2026-11-22): the Filter Chart acts globally on all the charts of the dashboard.
 - Decided (2026-11-22): the auto-generation of the SVG plans is a separate spec (BonsaiViewer43); BonsaiViewer25 only loads user-provided SVGs.
+- Decided (2026-11-26): the charts are drawn natively with **QPainter** (the same drawing on screen and in the PDF); neither Qt Charts nor a web view (QWebEngine).
+- Decided (2026-11-26): opening a federation whose `.ifcfed` holds a Dashboards tree replaces the current tree with it.
+- Decided (2026-11-26): the colours of a Histogram are an option of the Chart Edition window, saved with the chart (and its JSON): **one colour** for all the bars (default) or **one colour per bar**.
+- Decided (2026-11-26): a Table, a Pivot Table or a Filter Chart longer than its cell **scrolls** in the Dashboard View (mouse wheel); the PDF, a static rendering, cuts it with "… N more rows".
+- Decided (2026-11-26): the values picked in the Filter Charts are not saved.
+- Decided (2026-11-26): **Color the 3D Objects Like the Chart** paints in the colour layer of the Color column of the tables (BonsaiViewer07): the last one applied wins.
 
 ## Open Subject
 
-- Rendering engine of the charts: native Qt charts vs embedded web view (QWebEngine + a JS charting library). Superset stays the UX reference either way.
 - Performance limits: maximum number of elements per chart evaluation (histograms, pivot tables) — to set with the first benchmarks.
