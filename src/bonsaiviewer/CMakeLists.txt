@@ -346,6 +346,8 @@ set(BONSAIVIEWER_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardModel.h
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardStore.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardStore.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartData.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartData.h
     ${CMAKE_CURRENT_SOURCE_DIR}/bonsaiviewer_resources.qrc
 )
 
@@ -532,6 +534,15 @@ add_executable(bonsaiviewer_ifc_trees_tests EXCLUDE_FROM_ALL
 target_include_directories(bonsaiviewer_ifc_trees_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(bonsaiviewer_ifc_trees_tests PRIVATE helpers Qt${QT_VERSION}::Core)
 add_test(NAME bonsaiviewer_ifc_trees_tests COMMAND bonsaiviewer_ifc_trees_tests)
+
+# BonsaiViewer25: the aggregation of the dashboard charts (Qt Core only; not built by default).
+add_executable(bonsaiviewer_chart_data_tests EXCLUDE_FROM_ALL
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/Chart.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartData.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_chart_data.cpp)
+target_include_directories(bonsaiviewer_chart_data_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(bonsaiviewer_chart_data_tests PRIVATE Qt${QT_VERSION}::Core)
+add_test(NAME bonsaiviewer_chart_data_tests COMMAND bonsaiviewer_chart_data_tests)
 
 # BonsaiViewer25: the Dashboards tree and its JSON (the IDS filter of a chart
 # is written by the IDS bridge; not built by default).
