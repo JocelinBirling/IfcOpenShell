@@ -28,6 +28,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QRegularExpression>
+#include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
@@ -95,7 +96,20 @@ DashboardsView::DashboardsView(components::Panel* panel,
 
     tree_panel_ = new services::tree::TreePanelWidget(tree_, this, this);
     connect(&store_, &DashboardStore::changed, this, [this] {
-        emit nodesChanged();
+        // The tree is rebuilt from the event loop: a drop in the tree moves
+        // the node in the store while QTreeWidget::dropEvent still uses its
+        // items, which a rebuild at once would destroy (crash).
+        if (!refresh_pending_) {
+            refresh_pending_ = true;
+            QTimer::singleShot(0, this, [this] {
+                refresh_pending_ = false;
+                emit nodesChanged();
+                if (!select_after_refresh_.isEmpty()) {
+                    selectKey(select_after_refresh_);
+                    select_after_refresh_.clear();
+                }
+            });
+        }
         updateActions();
         // A change of the dashboards is a change of the project.
         auto* federation = session_.federation();
@@ -269,6 +283,11 @@ QString DashboardsView::targetFolder() const {
 }
 
 void DashboardsView::selectKey(const QString& key) {
+    // A node just added appears with the next rebuild of the tree.
+    if (refresh_pending_) {
+        select_after_refresh_ = key;
+        return;
+    }
     for (QTreeWidgetItemIterator it(tree_); *it; ++it) {
         if ((*it)->data(0, Qt::UserRole).toString() == key) {
             tree_->setCurrentItem(*it);

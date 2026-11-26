@@ -99,6 +99,8 @@ class DashboardsView : public bonsaiviewer::services::tree::TreeDataSource {
     QLabel* empty_label_ = nullptr;
     QToolButton* refresh_button_ = nullptr;
     bool restoring_ = false;
+    bool refresh_pending_ = false;
+    QString select_after_refresh_;
     bonsaiviewer::services::tree::TreePanelWidget* tree_panel_ = nullptr;
 };
 
