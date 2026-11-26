@@ -520,6 +520,49 @@ std::vector<ChartHit> paintGauge(QPainter& painter, const QRectF& rect, const Ch
     return {{hit, 0}};
 }
 
+// The rows of a list that show in `capacity` lines: on screen a window that
+// scrolls, in the PDF the first ones and a line "… N more". `first` is the
+// first row, `shown` the number of rows drawn, `more` the rows left out.
+struct RowWindow {
+    int first = 0;
+    int shown = 0;
+    int more = 0;
+};
+
+RowWindow rowWindow(int count, int capacity, const ChartPaintState& state, int* max_first_row) {
+    RowWindow window;
+    if (count <= capacity) {
+        window.shown = count;
+        return window;
+    }
+    if (state.scroll) {
+        const int max_first = count - capacity;
+        if (max_first_row != nullptr) {
+            *max_first_row = max_first;
+        }
+        window.first = std::clamp(state.first_row, 0, max_first);
+        window.shown = capacity;
+        return window;
+    }
+    window.shown = std::max(0, capacity - 1);
+    window.more = count - window.shown;
+    return window;
+}
+
+// A thin scroll bar on the right edge of `track`.
+void drawScrollBar(QPainter& painter, const QRectF& track, int first, int visible, int total, const ChartTheme& theme) {
+    if (total <= visible || track.height() < 10) {
+        return;
+    }
+    const QRectF bar(track.right() - 4, track.top(), 4, track.height());
+    painter.fillRect(bar, theme.grid);
+    const double length = std::max(12.0, bar.height() * visible / total);
+    const double top = bar.top() + (bar.height() - length) * first / std::max(1, total - visible);
+    QColor thumb = theme.muted;
+    thumb.setAlphaF(0.7);
+    painter.fillRect(QRectF(bar.left(), top, bar.width(), length), thumb);
+}
+
 // --- Tables ------------------------------------------------------------------
 
 void drawCell(QPainter& painter, const QRectF& cell, const QString& text, Qt::Alignment alignment, const QColor& colour, const QFontMetricsF& metrics) {
@@ -527,7 +570,7 @@ void drawCell(QPainter& painter, const QRectF& cell, const QString& text, Qt::Al
     painter.drawText(cell.adjusted(4, 0, -4, 0), alignment | Qt::AlignVCenter, metrics.elidedText(text, Qt::ElideRight, cell.width() - 8));
 }
 
-std::vector<ChartHit> paintTable(QPainter& painter, const QRectF& rect, const ChartDefinition& definition, const ChartResult& result, const ChartPaintState& state, const ChartTheme& theme) {
+std::vector<ChartHit> paintTable(QPainter& painter, const QRectF& rect, const ChartDefinition& definition, const ChartResult& result, const ChartPaintState& state, const ChartTheme& theme, int* max_first_row) {
     std::vector<ChartHit> hits;
     const QFontMetricsF metrics(painter.font());
     const double row_height = metrics.height() + 6;
@@ -554,10 +597,11 @@ std::vector<ChartHit> paintTable(QPainter& painter, const QRectF& rect, const Ch
     painter.drawLine(QPointF(rect.left(), rect.top() + row_height), QPointF(rect.right(), rect.top() + row_height));
     const int capacity = std::max(0, static_cast<int>((rect.height() - row_height) / row_height));
     const int count = static_cast<int>(result.items.size());
-    const int shown = count > capacity ? std::max(0, capacity - 1) : count;
-    for (int i = 0; i < shown; ++i) {
+    const RowWindow window = rowWindow(count, capacity, state, max_first_row);
+    for (int line = 0; line < window.shown; ++line) {
+        const int i = window.first + line;
         const ChartItem& entry = result.items[static_cast<size_t>(i)];
-        const QRectF row(rect.left(), rect.top() + row_height * (i + 1), rect.width(), row_height);
+        const QRectF row(rect.left(), rect.top() + row_height * (line + 1), rect.width() - 6, row_height);
         if (highlighted(i, state) || i == state.hovered) {
             QColor back = theme.accent;
             back.setAlphaF(highlighted(i, state) ? 0.25 : 0.12);
@@ -580,16 +624,17 @@ std::vector<ChartHit> paintTable(QPainter& painter, const QRectF& rect, const Ch
         hit.addRect(row);
         hits.push_back({hit, i});
     }
-    if (shown < count) {
+    if (window.more > 0) {
         painter.setPen(theme.muted);
-        painter.drawText(QRectF(rect.left() + 4, rect.top() + row_height * (shown + 1), rect.width(), row_height),
+        painter.drawText(QRectF(rect.left() + 4, rect.top() + row_height * (window.shown + 1), rect.width(), row_height),
                          Qt::AlignLeft | Qt::AlignVCenter,
-                         QString("… %1 more rows").arg(count - shown));
+                         QString("… %1 more rows").arg(window.more));
     }
+    drawScrollBar(painter, QRectF(rect.left(), rect.top() + row_height, rect.width(), row_height * capacity), window.first, capacity, count, theme);
     return hits;
 }
 
-std::vector<ChartHit> paintPivot(QPainter& painter, const QRectF& rect, const ChartDefinition& definition, const ChartResult& result, const ChartPaintState& state, const ChartTheme& theme) {
+std::vector<ChartHit> paintPivot(QPainter& painter, const QRectF& rect, const ChartDefinition& definition, const ChartResult& result, const ChartPaintState& state, const ChartTheme& theme, int* max_first_row) {
     std::vector<ChartHit> hits;
     const QFontMetricsF metrics(painter.font());
     const double row_height = metrics.height() + 6;
@@ -602,7 +647,7 @@ std::vector<ChartHit> paintPivot(QPainter& painter, const QRectF& rect, const Ch
     const QStringList& columns = result.column_keys;
     const double header_width = std::min(rect.width() * 0.3, 160.0);
     const int column_count = static_cast<int>(columns.size()) + 1; // + Total
-    const double column = std::max(40.0, (rect.width() - header_width) / column_count);
+    const double column = std::max(40.0, (rect.width() - 6 - header_width) / column_count);
     const int fit_columns = std::max(1, static_cast<int>((rect.width() - header_width) / column));
     const int shown_columns = std::min(column_count, fit_columns);
     QFont bold = painter.font();
@@ -619,9 +664,10 @@ std::vector<ChartHit> paintPivot(QPainter& painter, const QRectF& rect, const Ch
     painter.drawLine(QPointF(rect.left(), rect.top() + row_height), QPointF(rect.right(), rect.top() + row_height));
 
     const int capacity = std::max(0, static_cast<int>((rect.height() - row_height) / row_height));
-    const int shown_rows = static_cast<int>(rows.size()) > capacity ? std::max(0, capacity - 1) : static_cast<int>(rows.size());
-    for (int r = 0; r < shown_rows; ++r) {
-        const double top = rect.top() + row_height * (r + 1);
+    const RowWindow window = rowWindow(static_cast<int>(rows.size()), capacity, state, max_first_row);
+    for (int line = 0; line < window.shown; ++line) {
+        const int r = window.first + line;
+        const double top = rect.top() + row_height * (line + 1);
         drawCell(painter, QRectF(rect.left(), top, header_width, row_height), rows[r], Qt::AlignLeft, theme.text, metrics);
         double total = 0;
         for (size_t i = 0; i < result.items.size(); ++i) {
@@ -652,12 +698,13 @@ std::vector<ChartHit> paintPivot(QPainter& painter, const QRectF& rect, const Ch
         drawCell(painter, QRectF(rect.left() + header_width + (shown_columns - 1) * column, top, column, row_height), formatNumber(total), Qt::AlignRight, theme.text, metrics);
         painter.restore();
     }
-    if (shown_rows < rows.size()) {
+    if (window.more > 0) {
         painter.setPen(theme.muted);
-        painter.drawText(QRectF(rect.left() + 4, rect.top() + row_height * (shown_rows + 1), rect.width(), row_height),
+        painter.drawText(QRectF(rect.left() + 4, rect.top() + row_height * (window.shown + 1), rect.width(), row_height),
                          Qt::AlignLeft | Qt::AlignVCenter,
-                         QString("… %1 more rows").arg(rows.size() - shown_rows));
+                         QString("… %1 more rows").arg(window.more));
     }
+    drawScrollBar(painter, QRectF(rect.left(), rect.top() + row_height, rect.width(), row_height * capacity), window.first, capacity, static_cast<int>(rows.size()), theme);
     if (shown_columns < column_count) {
         painter.setPen(theme.muted);
         painter.drawText(rect.adjusted(0, 0, -4, 0), Qt::AlignRight | Qt::AlignBottom, QString("%1 columns not shown").arg(column_count - shown_columns));
@@ -667,7 +714,7 @@ std::vector<ChartHit> paintPivot(QPainter& painter, const QRectF& rect, const Ch
 
 // --- Filter and text ---------------------------------------------------------
 
-std::vector<ChartHit> paintFilter(QPainter& painter, const QRectF& rect, const ChartDefinition& definition, const ChartResult& result, const ChartPaintState& state, const ChartTheme& theme) {
+std::vector<ChartHit> paintFilter(QPainter& painter, const QRectF& rect, const ChartDefinition& definition, const ChartResult& result, const ChartPaintState& state, const ChartTheme& theme, int* max_first_row) {
     std::vector<ChartHit> hits;
     const QFontMetricsF metrics(painter.font());
     const double row_height = metrics.height() + 6;
@@ -675,14 +722,19 @@ std::vector<ChartHit> paintFilter(QPainter& painter, const QRectF& rect, const C
     painter.drawText(QRectF(rect.left() + 4, rect.top(), rect.width() - 8, row_height), Qt::AlignLeft | Qt::AlignVCenter, state.checked.isEmpty() ? QString("%1: all values (click to filter the dashboard)").arg(fieldTitle(definition, "dimension")) : QString("%1: %2 value(s) picked").arg(fieldTitle(definition, "dimension")).arg(state.checked.size()));
     // As many columns as fit, 160 px each at least.
     const int columns = std::max(1, static_cast<int>(rect.width() / 180));
-    const double column = rect.width() / columns;
-    const int per_column = std::max(1, static_cast<int>((rect.height() - row_height) / row_height));
-    const int capacity = per_column * columns;
+    // The values fill the lines from left to right; the lines scroll.
+    const int lines = std::max(1, static_cast<int>((rect.height() - row_height) / row_height));
     const int count = static_cast<int>(result.items.size());
-    const int shown = count > capacity ? capacity - 1 : count;
-    for (int i = 0; i < shown; ++i) {
+    const int line_count = (count + columns - 1) / columns;
+    const RowWindow window = rowWindow(line_count, lines, state, max_first_row);
+    const int first = window.first * columns;
+    // Room for the scroll bar on the right.
+    const double cell_width = (rect.width() - (state.scroll && line_count > lines ? 6 : 0)) / columns;
+    const int last = window.more > 0 ? std::max(0, lines * columns - 1) : std::min(count, first + window.shown * columns);
+    for (int i = first; i < last; ++i) {
         const ChartItem& entry = result.items[static_cast<size_t>(i)];
-        const QRectF row(rect.left() + (i / per_column) * column, rect.top() + row_height * (1 + i % per_column), column, row_height);
+        const int line = (i - first) / columns;
+        const QRectF row(rect.left() + ((i - first) % columns) * cell_width, rect.top() + row_height * (1 + line), cell_width, row_height);
         const bool checked = state.checked.contains(entry.key);
         if (i == state.hovered || highlighted(i, state)) {
             QColor back = theme.accent;
@@ -706,10 +758,11 @@ std::vector<ChartHit> paintFilter(QPainter& painter, const QRectF& rect, const C
         hit.addRect(row);
         hits.push_back({hit, i});
     }
-    if (shown < count) {
+    if (window.more > 0) {
         painter.setPen(theme.muted);
-        painter.drawText(rect.adjusted(4, 0, -4, 0), Qt::AlignRight | Qt::AlignBottom, QString("… %1 more values").arg(count - shown));
+        painter.drawText(rect.adjusted(4, 0, -4, 0), Qt::AlignRight | Qt::AlignBottom, QString("… %1 more values").arg(count - last));
     }
+    drawScrollBar(painter, QRectF(rect.left(), rect.top() + row_height, rect.width(), row_height * lines), window.first, lines, line_count, theme);
     return hits;
 }
 
@@ -840,7 +893,11 @@ std::vector<ChartHit> paintChart(QPainter& painter,
                                  const ChartDefinition& definition,
                                  const ChartResult* result,
                                  const ChartPaintState& state,
-                                 const ChartTheme& theme) {
+                                 const ChartTheme& theme,
+                                 int* max_first_row) {
+    if (max_first_row != nullptr) {
+        *max_first_row = 0;
+    }
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setClipRect(rect);
@@ -877,13 +934,13 @@ std::vector<ChartHit> paintChart(QPainter& painter,
             hits = paintGauge(painter, area, definition, *result, state, theme);
             break;
         case ChartType::Table:
-            hits = paintTable(painter, area, definition, *result, state, theme);
+            hits = paintTable(painter, area, definition, *result, state, theme, max_first_row);
             break;
         case ChartType::PivotTable:
-            hits = paintPivot(painter, area, definition, *result, state, theme);
+            hits = paintPivot(painter, area, definition, *result, state, theme, max_first_row);
             break;
         case ChartType::Filter:
-            hits = paintFilter(painter, area, definition, *result, state, theme);
+            hits = paintFilter(painter, area, definition, *result, state, theme, max_first_row);
             break;
         case ChartType::Text:
             break;

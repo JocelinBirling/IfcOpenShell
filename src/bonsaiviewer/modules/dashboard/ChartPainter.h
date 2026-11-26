@@ -50,6 +50,11 @@ struct ChartPaintState {
     int hovered = -1;
     // Filter chart: the picked values.
     QSet<QString> checked;
+    // Tables, pivot tables and filter charts longer than their cell: on
+    // screen they scroll (the first row shown), in the PDF they are cut
+    // with "… N more rows".
+    bool scroll = false;
+    int first_row = 0;
 };
 
 // A clickable element of a drawn chart.
@@ -60,13 +65,15 @@ struct ChartHit {
 
 // Draws the chart in `rect` (no title: the cell or the PDF page draws it).
 // A null result draws "Evaluating…". Returns the clickable elements, the
-// last drawn on top.
+// last drawn on top. `max_first_row` receives how far the chart scrolls
+// (0 when everything fits).
 std::vector<ChartHit> paintChart(QPainter& painter,
                                  const QRectF& rect,
                                  const ChartDefinition& definition,
                                  const ChartResult* result,
                                  const ChartPaintState& state,
-                                 const ChartTheme& theme);
+                                 const ChartTheme& theme,
+                                 int* max_first_row = nullptr);
 
 QColor paletteColour(const QString& palette, int index);
 // The colour of an item, as drawn: also the colour the 3D objects get

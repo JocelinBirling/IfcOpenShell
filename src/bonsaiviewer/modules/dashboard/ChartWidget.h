@@ -64,6 +64,8 @@ class ChartWidget : public QWidget {
     void mouseDoubleClickEvent(QMouseEvent* event) override;
     void contextMenuEvent(QContextMenuEvent* event) override;
     void leaveEvent(QEvent* event) override;
+    // Long tables, pivot tables and filter charts scroll in their cell.
+    void wheelEvent(QWheelEvent* event) override;
 
   private:
     int itemAt(const QPointF& position) const;
@@ -76,6 +78,7 @@ class ChartWidget : public QWidget {
     std::shared_ptr<const ChartResult> result_;
     std::unordered_set<std::uint32_t> selection_;
     ChartPaintState state_;
+    int max_first_row_ = 0;
     std::vector<ChartHit> hits_;
     Callbacks callbacks_;
 };

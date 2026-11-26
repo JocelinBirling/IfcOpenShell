@@ -12,10 +12,12 @@
 
 #include "ChartWidget.h"
 
+#include <algorithm>
 #include <QContextMenuEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QToolTip>
+#include <QWheelEvent>
 
 namespace bonsaiviewer::modules::dashboard {
 
@@ -23,6 +25,7 @@ ChartWidget::ChartWidget(QWidget* parent) : QWidget(parent) {
     setMouseTracking(true);
     setMinimumSize(160, 120);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    state_.scroll = true;
 }
 
 void ChartWidget::setChart(const ChartDefinition& definition, std::shared_ptr<const ChartResult> result) {
@@ -61,7 +64,9 @@ void ChartWidget::updateHighlight() {
 
 void ChartWidget::paintEvent(QPaintEvent*) {
     QPainter painter(this);
-    hits_ = paintChart(painter, QRectF(rect()).adjusted(4, 2, -4, -4), definition_, result_.get(), state_, ChartTheme::screen(palette()));
+    hits_ = paintChart(painter, QRectF(rect()).adjusted(4, 2, -4, -4), definition_, result_.get(), state_, ChartTheme::screen(palette()), &max_first_row_);
+    // A smaller cell or result: the first row stays in range.
+    state_.first_row = std::min(state_.first_row, max_first_row_);
 }
 
 int ChartWidget::itemAt(const QPointF& position) const {
@@ -110,6 +115,25 @@ void ChartWidget::leaveEvent(QEvent* event) {
         update();
     }
     QWidget::leaveEvent(event);
+}
+
+void ChartWidget::wheelEvent(QWheelEvent* event) {
+    // Nothing to scroll: the dashboard scrolls instead.
+    if (max_first_row_ <= 0 || event->angleDelta().y() == 0) {
+        event->ignore();
+        return;
+    }
+    const int steps = event->angleDelta().y() / 120;
+    const int rows = steps != 0 ? -3 * steps : (event->angleDelta().y() > 0 ? -1 : 1);
+    const int first = std::clamp(state_.first_row + rows, 0, max_first_row_);
+    // At an end, the dashboard scrolls on.
+    if (first == state_.first_row) {
+        event->ignore();
+        return;
+    }
+    state_.first_row = first;
+    event->accept();
+    update();
 }
 
 void ChartWidget::mousePressEvent(QMouseEvent* event) {

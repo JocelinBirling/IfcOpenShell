@@ -4,6 +4,7 @@
 // An optional argument is a folder where the images are written.
 #include "modules/dashboard/ChartPainter.h"
 
+#include <algorithm>
 #include <iostream>
 #include <QDir>
 #include <QGuiApplication>
@@ -144,6 +145,53 @@ int main(int argc, char** argv) {
           "a message has no element");
     painter.end();
     check(paletteColour("superset", 0) != paletteColour("superset", 1), "a palette has distinct colours");
+    // Long lists: cut in the PDF, scrolled on screen.
+    for (ChartType type : {ChartType::Table, ChartType::PivotTable, ChartType::Filter}) {
+        ChartDefinition definition;
+        definition.type = type;
+        const QString role = type == ChartType::PivotTable ? "rows" : "dimension";
+        definition.fields.insert(role, field(ChartField::Source::IfcClass));
+        std::vector<QString> roles{role};
+        if (type == ChartType::PivotTable) {
+            definition.fields.insert("columns", field(ChartField::Source::IfcBuildingStorey));
+            roles.push_back("columns");
+        }
+        std::vector<ChartRecord> data;
+        for (std::uint32_t i = 1; i <= 80; ++i) {
+            ChartRecord record{i, {QString("Value %1").arg(i, 3, 10, QChar('0'))}};
+            if (type == ChartType::PivotTable) {
+                record.values.push_back(QString("A"));
+            }
+            data.push_back(record);
+        }
+        const ChartResult result = computeChart(definition, roles, data);
+        const QString label = chartTypeLabel(type);
+        QImage canvas(400, 200, QImage::Format_ARGB32);
+        QPainter list_painter(&canvas);
+        int max_first = -1;
+        ChartPaintState cut;
+        const auto cut_hits = paintChart(list_painter, QRectF(0, 0, 400, 200), definition, &result, cut, ChartTheme::print(), &max_first);
+        check(max_first == 0 && !cut_hits.empty() && cut_hits.size() < result.items.size(),
+              QString("%1: cut without scrolling (the PDF)").arg(label));
+        ChartPaintState scrolled;
+        scrolled.scroll = true;
+        scrolled.first_row = 5;
+        const auto hits = paintChart(list_painter, QRectF(0, 0, 400, 200), definition, &result, scrolled, ChartTheme::print(), &max_first);
+        check(max_first > 0, QString("%1: scrolls on screen").arg(label));
+        int lowest = static_cast<int>(result.items.size());
+        for (const ChartHit& hit : hits) {
+            lowest = std::min(lowest, hit.item);
+        }
+        check(lowest > 0, QString("%1: the first rows scrolled out of view").arg(label));
+        scrolled.first_row = 10000;
+        const auto end_hits = paintChart(list_painter, QRectF(0, 0, 400, 200), definition, &result, scrolled, ChartTheme::print(), &max_first);
+        int highest = -1;
+        for (const ChartHit& hit : end_hits) {
+            highest = std::max(highest, hit.item);
+        }
+        check(highest == static_cast<int>(result.items.size()) - 1, QString("%1: scrolled to the end, the last row shows").arg(label));
+        list_painter.end();
+    }
     {
         ChartDefinition histogram;
         histogram.type = ChartType::Histogram;
