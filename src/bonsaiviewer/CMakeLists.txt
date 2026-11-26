@@ -348,6 +348,8 @@ set(BONSAIVIEWER_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardStore.h
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartData.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartData.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartEvaluator.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartEvaluator.h
     ${CMAKE_CURRENT_SOURCE_DIR}/bonsaiviewer_resources.qrc
 )
 
