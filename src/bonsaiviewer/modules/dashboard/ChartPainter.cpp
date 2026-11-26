@@ -63,8 +63,14 @@ bool highlighted(int item, const ChartPaintState& state) {
     return state.highlighted.count(item) > 0;
 }
 
-QColor textOn(const QColor& background) {
-    return background.lightnessF() > 0.6 ? QColor(30, 30, 30) : QColor(250, 250, 250);
+// Dark or light text on a fill, a dimmed (translucent) fill seen over the
+// background of the chart.
+QColor textOn(const QColor& fill, const QColor& background) {
+    const double a = fill.alphaF();
+    const QColor seen = QColor::fromRgbF(fill.redF() * a + background.redF() * (1 - a),
+                                         fill.greenF() * a + background.greenF() * (1 - a),
+                                         fill.blueF() * a + background.blueF() * (1 - a));
+    return seen.lightnessF() > 0.6 ? QColor(30, 30, 30) : QColor(250, 250, 250);
 }
 
 double itemValue(const ChartItem& item, size_t index = 0) {
@@ -216,7 +222,7 @@ std::vector<ChartHit> paintPie(QPainter& painter, const QRectF& rect, const Char
             const double middle = qDegreesToRadians(start - span / 2);
             const QPointF at(circle.center().x() + std::cos(middle) * diameter * 0.32,
                              circle.center().y() - std::sin(middle) * diameter * 0.32);
-            painter.setPen(textOn(colour));
+            painter.setPen(textOn(colour, theme.background));
             painter.drawText(QRectF(at.x() - 30, at.y() - line / 2, 60, line), Qt::AlignCenter, QString("%1%").arg(std::round(100 * itemValue(result.items[i]) / total)));
         }
         hits.push_back({slice, item});
@@ -358,7 +364,7 @@ std::vector<ChartHit> paintTreeMap(QPainter& painter, const QRectF& rect, const 
             painter.drawRect(box);
             const ChartItem& entry = result.items[static_cast<size_t>(item)];
             if (box.width() > 40 && box.height() > metrics.height() * 2) {
-                painter.setPen(textOn(colour));
+                painter.setPen(textOn(colour, theme.background));
                 const QString label = two_levels ? entry.sub_key : entry.key;
                 painter.drawText(box.adjusted(4, 2, -4, -2), Qt::AlignLeft | Qt::AlignTop, metrics.elidedText(label, Qt::ElideRight, box.width() - 8) + "\n" + formatNumber(itemValue(entry)));
             }
@@ -479,7 +485,8 @@ std::vector<ChartHit> paintBigNumber(QPainter& painter, const QRectF& rect, cons
 
 std::vector<ChartHit> paintGauge(QPainter& painter, const QRectF& rect, const ChartDefinition& definition, const ChartResult& result, const ChartPaintState& state, const ChartTheme& theme) {
     const QFontMetricsF metrics(painter.font());
-    const double width = std::min(rect.width() - 16, (rect.height() - 3 * metrics.height()) * 2);
+    // The half dial, its thickness (width / 9) and three lines of text fit the height.
+    const double width = std::min(rect.width() - 16, (rect.height() - 8 - 3 * metrics.height()) / (0.5 + 1.0 / 18));
     if (width < 40) {
         return {};
     }
@@ -635,7 +642,7 @@ std::vector<ChartHit> paintPivot(QPainter& painter, const QRectF& rect, const Ch
                 painter.setBrush(Qt::NoBrush);
                 painter.drawRect(cell.adjusted(1, 1, -1, -1));
             }
-            drawCell(painter, cell, formatNumber(itemValue(entry)), Qt::AlignRight, textOn(itemColour(definition, result, item)), metrics);
+            drawCell(painter, cell, formatNumber(itemValue(entry)), Qt::AlignRight, textOn(shade(itemColour(definition, result, item), item, state), theme.background), metrics);
             QPainterPath hit;
             hit.addRect(cell);
             hits.push_back({hit, item});
@@ -684,10 +691,10 @@ std::vector<ChartHit> paintFilter(QPainter& painter, const QRectF& rect, const C
         }
         const QRectF box(row.left() + 4, row.center().y() - 6, 12, 12);
         painter.setPen(QPen(theme.muted, 1));
-        painter.setBrush(checked ? paletteColour(definition.palette, 0) : Qt::NoBrush);
+        painter.setBrush(checked ? QBrush(paletteColour(definition.palette, 0)) : QBrush(Qt::NoBrush));
         painter.drawRect(box);
         if (checked) {
-            painter.setPen(QPen(textOn(paletteColour(definition.palette, 0)), 2));
+            painter.setPen(QPen(textOn(paletteColour(definition.palette, 0), theme.background), 2));
             painter.drawLine(QPointF(box.left() + 2.5, box.center().y()), QPointF(box.center().x() - 1, box.bottom() - 3));
             painter.drawLine(QPointF(box.center().x() - 1, box.bottom() - 3), QPointF(box.right() - 2, box.top() + 3));
         }

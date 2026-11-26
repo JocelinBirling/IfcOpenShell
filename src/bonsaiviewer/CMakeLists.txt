@@ -556,6 +556,16 @@ target_include_directories(bonsaiviewer_chart_data_tests PRIVATE ${CMAKE_CURRENT
 target_link_libraries(bonsaiviewer_chart_data_tests PRIVATE Qt${QT_VERSION}::Core)
 add_test(NAME bonsaiviewer_chart_data_tests COMMAND bonsaiviewer_chart_data_tests)
 
+# BonsaiViewer25: the drawing of the dashboard charts, offscreen (Qt Gui; not built by default).
+add_executable(bonsaiviewer_chart_painter_tests EXCLUDE_FROM_ALL
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/Chart.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartData.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartPainter.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_chart_painter.cpp)
+target_include_directories(bonsaiviewer_chart_painter_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(bonsaiviewer_chart_painter_tests PRIVATE Qt${QT_VERSION}::Core Qt${QT_VERSION}::Gui)
+add_test(NAME bonsaiviewer_chart_painter_tests COMMAND bonsaiviewer_chart_painter_tests)
+
 # BonsaiViewer25: the Dashboards tree and its JSON (the IDS filter of a chart
 # is written by the IDS bridge; not built by default).
 add_executable(bonsaiviewer_dashboard_model_tests EXCLUDE_FROM_ALL
