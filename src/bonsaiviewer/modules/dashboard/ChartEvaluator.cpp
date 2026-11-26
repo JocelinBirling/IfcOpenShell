@@ -185,11 +185,7 @@ std::shared_ptr<const ChartResult> ChartEvaluator::result(const QString& key,
                                                           const ChartDefinition& definition,
                                                           const std::vector<ActiveFilter>& filters,
                                                           bool on_box) const {
-    const auto found = cache_.constFind(key);
-    if (found == cache_.constEnd() || found->signature != signature(definition, filters, on_box)) {
-        return nullptr;
-    }
-    return found->result;
+    return cache_.find(key, signature(definition, filters, on_box));
 }
 
 void ChartEvaluator::request(const QString& key,
@@ -202,6 +198,7 @@ void ChartEvaluator::request(const QString& key,
         return;
     }
     Job job;
+    job.serial = ++next_serial_;
     job.key = key;
     job.definition = definition;
     job.filters = filters;
@@ -222,6 +219,19 @@ void ChartEvaluator::cancel() {
         session_.endProgress();
     }
     running_.reset();
+}
+
+void ChartEvaluator::invalidateChart(const QString& chart_id) {
+    cache_.invalidateChart(chart_id);
+    queue_.erase(std::remove_if(queue_.begin(), queue_.end(), [&chart_id](const Job& queued) { return ChartCache::chartOfKey(queued.key) == chart_id; }),
+                 queue_.end());
+    if (running_ != nullptr && ChartCache::chartOfKey(running_->key) == chart_id) {
+        if (running_->progress) {
+            session_.endProgress();
+        }
+        running_.reset();
+        QTimer::singleShot(0, this, [this] { startNext(); });
+    }
 }
 
 void ChartEvaluator::startNext() {
@@ -269,18 +279,18 @@ void ChartEvaluator::selectNextModel() {
             ++job.model_index;
             continue;
         }
-        const int generation = generation_;
-        Job* expected = running_.get();
+        const quint64 serial = job.serial;
         QPointer<ChartEvaluator> self(this);
-        bridge_.preview(path, job.definition.selection, [self, generation, expected, model](bool ok, std::vector<int> express_ids, const QString&) {
-            if (self == nullptr || generation != self->generation_ || self->running_.get() != expected) {
+        bridge_.preview(path, job.definition.selection, [self, serial, model](bool ok, std::vector<int> express_ids, const QString&) {
+            if (self == nullptr || !self->isRunning(serial)) {
                 return;
             }
+            Job& running = *self->running_;
             if (ok) {
                 const auto ids = self->objectIds(model, express_ids);
-                expected->scope.insert(expected->scope.end(), ids.begin(), ids.end());
+                running.scope.insert(running.scope.end(), ids.begin(), ids.end());
             }
-            ++expected->model_index;
+            ++running.model_index;
             self->selectNextModel();
         });
         return;
@@ -331,10 +341,9 @@ void ChartEvaluator::extractChunk() {
         if (job.progress) {
             session_.setProgress(static_cast<int>(100 * job.next / job.scope.size()));
         }
-        const int generation = generation_;
-        Job* expected = running_.get();
-        QTimer::singleShot(0, this, [this, generation, expected] {
-            if (generation == generation_ && running_.get() == expected) {
+        const quint64 serial = job.serial;
+        QTimer::singleShot(0, this, [this, serial] {
+            if (isRunning(serial)) {
                 extractChunk();
             }
         });
@@ -348,7 +357,7 @@ void ChartEvaluator::finish(ChartResult result) {
     if (job->progress) {
         session_.endProgress();
     }
-    cache_.insert(job->key, {job->signature, std::make_shared<const ChartResult>(std::move(result))});
+    cache_.insert(job->key, job->signature, std::make_shared<const ChartResult>(std::move(result)));
     emit resultReady(job->key);
     // The next one from the event loop: a slot of resultReady may queue more.
     QTimer::singleShot(0, this, [this] { startNext(); });

@@ -13,6 +13,7 @@
 #ifndef IFCINTERFACE_MODULES_DASHBOARD_CHARTEVALUATOR_H
 #define IFCINTERFACE_MODULES_DASHBOARD_CHARTEVALUATOR_H
 
+#include "ChartCache.h"
 #include "ChartData.h"
 
 #include <cstdint>
@@ -77,6 +78,9 @@ class ChartEvaluator : public QObject {
                  bool force = false);
     // Drops the queued and running evaluations (a dashboard closed).
     void cancel();
+    // A chart changed or was deleted: its results are dropped and its
+    // evaluations (queued or running) stopped, in every dashboard.
+    void invalidateChart(const QString& chart_id);
 
     // The value of a field on one object, as the charts read it.
     QVariant fieldValue(std::uint32_t object_id, const ChartField& field) const;
@@ -90,6 +94,9 @@ class ChartEvaluator : public QObject {
 
   private:
     struct Job {
+        // Unique per job: a late callback of a cancelled job is recognised
+        // (a new job may reuse the address of the old one).
+        quint64 serial = 0;
         QString key;
         ChartDefinition definition;
         std::vector<ActiveFilter> filters;
@@ -103,16 +110,13 @@ class ChartEvaluator : public QObject {
         std::vector<ChartRecord> records;
         bool progress = false;
     };
-    struct Entry {
-        QString signature;
-        std::shared_ptr<const ChartResult> result;
-    };
 
     QString signature(const ChartDefinition& definition, const std::vector<ActiveFilter>& filters, bool on_box) const;
     void startNext();
     void selectNextModel();
     void extractChunk();
     void finish(ChartResult result);
+    bool isRunning(quint64 serial) const { return running_ != nullptr && running_->serial == serial; }
     std::vector<std::uint32_t> objectIds(std::uint32_t session_model_id, const std::vector<int>& express_ids) const;
     QString ifcPath(std::uint32_t session_model_id) const;
     void invalidate();
@@ -121,7 +125,8 @@ class ChartEvaluator : public QObject {
     bonsaiviewer::services::IdsBridge& bridge_;
     bonsaiviewer::services::IfcDataAccess& data_access_;
     bonsaiviewer::services::EntitySetStore& box_;
-    QHash<QString, Entry> cache_;
+    ChartCache cache_;
+    quint64 next_serial_ = 0;
     std::deque<Job> queue_;
     std::unique_ptr<Job> running_;
     int generation_ = 0; // bumped when the models change: stale callbacks are dropped

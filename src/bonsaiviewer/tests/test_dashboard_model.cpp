@@ -1,9 +1,13 @@
 // This file was generated with the assistance of an AI coding tool.
 // The Dashboards tree and its JSON (target bonsaiviewer_dashboard_model_tests).
+#include "modules/dashboard/ChartCache.h"
 #include "modules/dashboard/DashboardModel.h"
+#include "modules/dashboard/DashboardStore.h"
 
 #include <iostream>
+#include <QCoreApplication>
 #include <QJsonDocument>
+#include <QStandardPaths>
 
 using namespace bonsaiviewer::modules::dashboard;
 
@@ -78,7 +82,10 @@ DashboardTree sampleTree() {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    // The store persists its tree: in a test location, never the user's.
+    QStandardPaths::setTestModeEnabled(true);
     const DashboardTree tree = sampleTree();
 
     // JSON round trip of the whole tree.
@@ -223,6 +230,39 @@ int main() {
             }
         }
         check(areas == 2 && target.nameTaken("f1", "Areas 2"), "an imported name stays unique in its folder");
+    }
+
+    // A chart changed in a dashboard: the store says so (before "changed")
+    // and the results of the chart are dropped in every dashboard.
+    {
+        DashboardStore store;
+        store.replaceTree(sampleTree());
+        ChartCache cache;
+        const auto result = std::make_shared<const ChartResult>();
+        cache.insert("d1/c1", "sig", result);
+        cache.insert("chart/c1", "sig", result);
+        cache.insert("d1/c3", "sig", result);
+        QStringList order;
+        QObject::connect(&store, &DashboardStore::chartChanged, [&](const QString& id) {
+            order << "chartChanged:" + id;
+            cache.invalidateChart(id);
+        });
+        QObject::connect(&store, &DashboardStore::changed, [&]() { order << "changed"; });
+        ChartDefinition definition = store.tree().chart("c1")->definition;
+        definition.type = ChartType::Pie;
+        store.updateChart("c1", definition);
+        check(order == QStringList({"chartChanged:c1", "changed"}), "a modified chart is signalled before the tree change");
+        check(!cache.contains("d1/c1") && !cache.contains("chart/c1") && cache.contains("d1/c3"),
+              "its results are dropped in every dashboard, the others kept");
+        check(cache.find("d1/c3", "sig") == result && cache.find("d1/c3", "other") == nullptr,
+              "a result is found for its signature only");
+        order.clear();
+        store.removeNode("c3");
+        check(order == QStringList({"chartChanged:c3", "changed"}) && cache.size() == 0, "a deleted chart drops its results");
+        order.clear();
+        store.removeNode("f1");
+        check(order.contains("chartChanged:c1") && order.contains("chartChanged:c2"), "a deleted folder signals its charts");
+        check(ChartCache::chartOfKey("{d}/{c}") == "{c}" && ChartCache::chartOfKey("chart/{c}") == "{c}", "the chart of a key");
     }
 
     std::cout << checks - failures << "/" << checks << " checks passed\n";

@@ -348,6 +348,8 @@ set(BONSAIVIEWER_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardStore.h
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartData.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartData.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartCache.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartCache.h
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartEvaluator.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartEvaluator.h
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartPainter.cpp
@@ -571,6 +573,10 @@ add_test(NAME bonsaiviewer_chart_painter_tests COMMAND bonsaiviewer_chart_painte
 add_executable(bonsaiviewer_dashboard_model_tests EXCLUDE_FROM_ALL
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/Chart.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardStore.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardStore.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartCache.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/services/PersistenceService.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/services/IdsBridge.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/services/IdsBridge.h
     ${CMAKE_CURRENT_SOURCE_DIR}/services/IdsEngine.cpp

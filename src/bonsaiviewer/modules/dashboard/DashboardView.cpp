@@ -385,24 +385,9 @@ DashboardView::DashboardView(components::Panel* panel, Services services, QObjec
         }
     });
     connect(&s_.session, &SessionState::modelsChanged, this, &DashboardView::updateToolbar);
-    connect(&s_.store, &DashboardStore::changed, this, [this] {
-        // The widget being dragged must outlive its drag: rebuilt after it.
-        if (dragging_) {
-            rebuild_pending_ = true;
-            return;
-        }
-        if (!dashboard_id_.isEmpty() && dashboard() == nullptr) {
-            dashboard_id_.clear();
-        }
-        if (!chart_id_.isEmpty() && s_.store.tree().chart(chart_id_) == nullptr) {
-            chart_id_.clear();
-        }
-        if (!back_dashboard_.isEmpty() && s_.store.tree().dashboard(back_dashboard_) == nullptr) {
-            back_dashboard_.clear();
-        }
-        rebuild();
-        evaluate(false);
-    });
+    // A chart modified or deleted: its results are stale everywhere.
+    connect(&s_.store, &DashboardStore::chartChanged, &s_.evaluator, &ChartEvaluator::invalidateChart);
+    connect(&s_.store, &DashboardStore::changed, this, &DashboardView::scheduleRefresh);
     connect(&s_.selection, &services::SelectionService::selectionChanged, this, [this](const std::vector<std::uint32_t>& ids, services::SelectionSource) {
         selection_ = std::unordered_set<std::uint32_t>(ids.begin(), ids.end());
         for (const Shown& shown : shown_) {
@@ -414,6 +399,43 @@ DashboardView::DashboardView(components::Panel* panel, Services services, QObjec
 
 const DashboardDocument* DashboardView::dashboard() const {
     return dashboard_id_.isEmpty() ? nullptr : s_.store.tree().dashboard(dashboard_id_);
+}
+
+// The view follows the tree from the event loop: the change may come from
+// a menu of a cell, which must not be destroyed under its own handler; and
+// several changes in a row make one rebuild.
+void DashboardView::scheduleRefresh() {
+    if (refresh_scheduled_) {
+        return;
+    }
+    refresh_scheduled_ = true;
+    QTimer::singleShot(0, this, [this] {
+        refresh_scheduled_ = false;
+        // The widget being dragged must outlive its drag: rebuilt after it.
+        if (dragging_) {
+            rebuild_pending_ = true;
+            return;
+        }
+        applyTreeChange();
+    });
+}
+
+void DashboardView::applyTreeChange() {
+    const DashboardTree& tree = s_.store.tree();
+    if (!back_dashboard_.isEmpty() && tree.dashboard(back_dashboard_) == nullptr) {
+        back_dashboard_.clear();
+    }
+    if (!chart_id_.isEmpty() && tree.chart(chart_id_) == nullptr) {
+        // A chart shown full and deleted: back to its dashboard.
+        chart_id_.clear();
+        dashboard_id_ = back_dashboard_;
+        back_dashboard_.clear();
+    }
+    if (!dashboard_id_.isEmpty() && dashboard() == nullptr) {
+        dashboard_id_.clear();
+    }
+    rebuild();
+    evaluate(false);
 }
 
 void DashboardView::showDashboard(const QString& dashboard_id) {
@@ -811,7 +833,11 @@ void DashboardView::editRows(const std::function<void(std::vector<DashboardRow>&
 
 void DashboardView::addRow() {
     editRows([](std::vector<DashboardRow>& rows) { rows.push_back(DashboardRow()); });
-    selectRow(static_cast<int>(row_widgets_.size()) - 1);
+    // The new row is selected once the view is rebuilt.
+    if (const DashboardDocument* board = dashboard()) {
+        selected_row_ = static_cast<int>(board->definition.rows.size()) - 1;
+        selected_cell_ = {};
+    }
 }
 
 void DashboardView::setLayout(int row, DashboardRow::Layout layout) {
@@ -1027,13 +1053,7 @@ void DashboardView::runDrag(QWidget* source, const QString& payload) {
     dragging_ = false;
     if (rebuild_pending_) {
         rebuild_pending_ = false;
-        QTimer::singleShot(0, this, [this] {
-            if (!dashboard_id_.isEmpty() && dashboard() == nullptr) {
-                dashboard_id_.clear();
-            }
-            rebuild();
-            evaluate(false);
-        });
+        QTimer::singleShot(0, this, [this] { applyTreeChange(); });
     }
 }
 

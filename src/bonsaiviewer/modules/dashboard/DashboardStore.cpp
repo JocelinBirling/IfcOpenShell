@@ -77,6 +77,7 @@ QString DashboardStore::addChart(const ChartDocument& document, const QString& f
 void DashboardStore::updateChart(const QString& id, const ChartDefinition& definition) {
     if (ChartDocument* chart = tree_.chart(id)) {
         chart->definition = definition;
+        emit chartChanged(id);
         commit();
     }
 }
@@ -98,7 +99,17 @@ void DashboardStore::updateDashboard(const QString& id, const DashboardDefinitio
 }
 
 void DashboardStore::removeNode(const QString& id) {
+    std::vector<QString> before;
+    for (const auto& chart : tree_.charts) {
+        before.push_back(chart.id);
+    }
     tree_.remove(id);
+    // A folder takes its charts with it.
+    for (const QString& chart_id : before) {
+        if (tree_.chart(chart_id) == nullptr) {
+            emit chartChanged(chart_id);
+        }
+    }
     commit();
 }
 
@@ -133,7 +144,14 @@ void DashboardStore::moveNode(const QString& id, const QString& new_parent) {
 }
 
 void DashboardStore::replaceTree(const DashboardTree& tree) {
+    std::vector<QString> before;
+    for (const auto& chart : tree_.charts) {
+        before.push_back(chart.id);
+    }
     tree_ = tree;
+    for (const QString& chart_id : before) {
+        emit chartChanged(chart_id);
+    }
     commit();
 }
 

@@ -56,6 +56,9 @@ class DashboardStore : public QObject {
     std::vector<QString> importFile(const QString& file_path, const QString& folder_id, QString& error);
 
   signals:
+    // A chart was modified or deleted: its evaluated results are stale.
+    // Emitted before changed().
+    void chartChanged(const QString& chart_id);
     void changed();
 
   private:

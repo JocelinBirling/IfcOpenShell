@@ -98,6 +98,9 @@ class DashboardView : public QObject {
     };
 
     const DashboardDocument* dashboard() const;
+    void scheduleRefresh();
+    // Follows a change of the tree: the shown nodes, the cells, the results.
+    void applyTreeChange();
     void rebuild();
     void updateToolbar();
     void evaluate(bool force);
@@ -157,6 +160,7 @@ class DashboardView : public QObject {
     bool on_box_ = false;
     bool dragging_ = false;
     bool rebuild_pending_ = false;
+    bool refresh_scheduled_ = false;
     // The picked values of the Filter Charts, per dashboard and filter chart
     // (a run state, not saved).
     QHash<QString, QHash<QString, QSet<QString>>> filters_;
