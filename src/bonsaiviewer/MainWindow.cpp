@@ -50,6 +50,10 @@
 #include "modules/filters/Panel.h"
 #include "modules/table/Panel.h"
 #include "modules/table/TableStore.h"
+#include "modules/dashboard/ChartEvaluator.h"
+#include "modules/dashboard/DashboardStore.h"
+#include "modules/dashboard/DashboardView.h"
+#include "modules/dashboard/DashboardsView.h"
 #include "modules/table/TablesPanel.h"
 #include "modules/table/TablesView.h"
 #include "modules/table/View.h"
@@ -309,9 +313,9 @@ void MainWindow::populateRecentMenu(QMenu* menu) {
 }
 
 // TI21: the number of workspace tabs (Home, Filter, Table, IDS, Diff,
-// GeometryRule, Clash Filter, BCF); the Inspect tab comes right after them.
+// GeometryRule, Clash Filter, BCF, Dashboard); the Inspect tab comes right after them.
 namespace {
-constexpr int kWorkspaceCount = 8;
+constexpr int kWorkspaceCount = 9;
 }
 
 // TI05: the generic top panel hosts the search bar's neighbours — the
@@ -698,6 +702,7 @@ void MainWindow::setupRibbon() {
     ribbon_tabs_->addTab("Rule Config"); // BonsaiViewer09 (formerly GeometryRule)
     ribbon_tabs_->addTab("Manage Rule Result"); // BonsaiViewer09 (formerly Clash Filter)
     ribbon_tabs_->addTab("BCF"); // BonsaiViewer10
+    ribbon_tabs_->addTab("Dashboard"); // BonsaiViewer25
     ribbon_tabs_->addTab("Inspect");
     // TI21 phase 2: the last tab adds a user tab; tabs can be reordered.
     ribbon_tabs_->addTab("+");
@@ -752,6 +757,25 @@ void MainWindow::setupRibbon() {
     // Its buttons are a dock panel (Rule Result Tools), not a band.
     specific_panel->addTab(QStringLiteral("Manage Rule Result"));
     specific_panel->addTab(QStringLiteral("BCF"));
+    // BonsaiViewer25: the Dashboards and Dashboard View buttons.
+    const int dashboard_page = specific_panel->addTab(QStringLiteral("Dashboard"));
+    {
+        auto* page = new QWidget(specific_panel);
+        auto* row = new QHBoxLayout(page);
+        row->setContentsMargins(2, 4, 2, 4);
+        row->setSpacing(0);
+        auto* refresh = components::buttons::makeButton("Refresh", ":/icons/refresh-double.svg", this);
+        connect(refresh, &QToolButton::clicked, this, [this]() { dashboard_view_->refresh(); });
+        auto* pdf = components::buttons::makeButton("PDF Export", ":/icons/download-square.svg", this);
+        connect(pdf, &QToolButton::clicked, this, [this]() { dashboard_view_->exportPdf(); });
+        components::buttons::addButtonGroups(row, {
+            components::buttons::makeButtonGroup("DASHBOARD", {makePanelToggle("Dashboards", dashboards_panel_),
+                                                               makePanelToggle("Dashboard View", dashboard_view_panel_),
+                                                               refresh, pdf}, this),
+        });
+        row->addStretch(1);
+        specific_panel->setContent(dashboard_page, page);
+    }
     specific_index_.insert(QStringLiteral("inspect"), specific_panel->addTab(QStringLiteral("Inspect")));
     // Order below the tabs: the tab ribbon, then the specific panel.
     shell_layout->addWidget(ribbon_band);
@@ -774,7 +798,7 @@ void MainWindow::setupRibbon() {
 void MainWindow::setupWorkspaces() {
     const QStringList names{QStringLiteral("Home"), QStringLiteral("Filter"), QStringLiteral("Table"),
                             QStringLiteral("IDS"), QStringLiteral("Diff"), QStringLiteral("Rule Config"),
-                            QStringLiteral("Manage Rule Result"), QStringLiteral("BCF")};
+                            QStringLiteral("Manage Rule Result"), QStringLiteral("BCF"), QStringLiteral("Dashboard")};
     for (int i = 0; i < names.size(); ++i) {
         const QString id = panel_manager_->addTab(names.at(i));
         workspace_ids_.append(id);
@@ -902,7 +926,8 @@ const char* kSavedLayoutsKey = "layouts/tabs";
 // The workspaces, in their index order (setupWorkspaces).
 const QStringList kWorkspaceNames{QStringLiteral("Home"),  QStringLiteral("Filter"), QStringLiteral("Table"),
                                   QStringLiteral("IDS"),   QStringLiteral("Diff"),   QStringLiteral("Rule Config"),
-                                  QStringLiteral("Manage Rule Result"), QStringLiteral("BCF")};
+                                  QStringLiteral("Manage Rule Result"), QStringLiteral("BCF"),
+                                  QStringLiteral("Dashboard")};
 // Former names of workspaces, for the layouts saved under them.
 const QMap<QString, QString> kWorkspaceAliases{{QStringLiteral("GeometryRule"), QStringLiteral("Rule Config")},
                                                {QStringLiteral("Clash Filter"), QStringLiteral("Manage Rule Result")}};
@@ -1040,14 +1065,24 @@ void MainWindow::applyWorkspaceDefaults(int index) {
         // The BCF panel docks on the right in the other workspaces: here at the bottom.
         addDockWidget(Qt::BottomDockWidgetArea, issues_panel_);
         visible << QStringLiteral("issues");
+    } else if (index == 8) {
+        // BonsaiViewer25 Dashboard: the Dashboards tree on the whole left, the
+        // Dashboard View beside it, the 3D view (central) on the whole right.
+        addDockWidget(Qt::LeftDockWidgetArea, dashboards_panel_);
+        splitDockWidget(dashboards_panel_, dashboard_view_panel_, Qt::Horizontal);
+        visible = QStringList{QStringLiteral("dashboards"), QStringLiteral("dashboard_view")};
     }
     for (const QString& id : panel_manager_->registeredPanels()) {
         panel_manager_->setPanelVisible(id, visible.contains(id));
     }
     if (index == 2) {
         tree_panels_.front()->raise();
-    } else {
+    } else if (index != 8) {
         models_panel_->raise();
+    }
+    if (index == 8) {
+        const int width = std::max(600, this->width());
+        resizeDocks({dashboards_panel_, dashboard_view_panel_}, {260, width / 2}, Qt::Horizontal);
     }
     const int half = centralWidget()->height() / 2;
     for (const auto& stack : halves) resizeDocks(stack, {half, half}, Qt::Vertical);
@@ -1097,6 +1132,9 @@ void MainWindow::setupPanels() {
     ids_panel_ = new components::Panel("IDS", nullptr, this);
     diff_panel_ = new components::Panel("IfcDiff", nullptr, this, false, true);
     tables_panel_ = new modules::table::TablesPanel(this);
+    // BonsaiViewer25: their content comes in setupLoader.
+    dashboards_panel_ = new components::Panel("Dashboards", nullptr, this);
+    dashboard_view_panel_ = new components::Panel("Dashboard View", nullptr, this);
     audit_panel_ = new components::Panel("Audit", new modules::todo::TodoPanel("Audit", this), this);
     // BonsaiViewer09: the clash workspaces; their content comes in setupLoader.
     rule_dock_ = new components::Panel("Rule", nullptr, this);
@@ -1152,6 +1190,9 @@ void MainWindow::setupPanels() {
     // Tables: on the left, tabbed with Models, and shown at start-up.
     addDockWidget(Qt::LeftDockWidgetArea, tables_panel_);
     tabifyDockWidget(models_panel_, tables_panel_);
+    // BonsaiViewer25: the Dashboards and the Dashboard View (Dashboard workspace).
+    addDockWidget(Qt::LeftDockWidgetArea, dashboards_panel_);
+    addDockWidget(Qt::LeftDockWidgetArea, dashboard_view_panel_);
 
     tabifyDockWidget(properties_panel_, layers_panel_);
     tabifyDockWidget(layers_panel_, stored_views_panel_);
@@ -1169,6 +1210,8 @@ void MainWindow::setupPanels() {
     text_digger_panel_->hide();
     ids_panel_->hide();
     diff_panel_->hide();
+    dashboards_panel_->hide();
+    dashboard_view_panel_->hide();
     tables_panel_->raise();
     audit_panel_->hide();
     for (QDockWidget* dock : {static_cast<QDockWidget*>(rule_dock_), static_cast<QDockWidget*>(rule_library_dock_),
@@ -1354,6 +1397,24 @@ void MainWindow::setupLoader() {
         table_panel_, *session_state_, *ids_bridge_, *data_access_, *property_catalog_,
         *selection_service_, *action_pipeline_, *table_store_, *appearance_service_, *entity_set_store_, this);
     tables_view_ = new modules::table::TablesView(tables_panel_, *table_store_, this);
+    // BonsaiViewer25: the Chart Viewer, evaluated through the same IDS bridge.
+    dashboard_store_ = new modules::dashboard::DashboardStore(this);
+    chart_evaluator_ = new modules::dashboard::ChartEvaluator(*session_state_, *ids_bridge_, *data_access_,
+                                                              *entity_set_store_, this);
+    dashboards_view_ = new modules::dashboard::DashboardsView(dashboards_panel_, *session_state_, *dashboard_store_,
+                                                              *ids_bridge_, *property_catalog_, this);
+    dashboard_view_ = new modules::dashboard::DashboardView(
+        dashboard_view_panel_,
+        modules::dashboard::DashboardView::Services{*session_state_, *dashboard_store_, *chart_evaluator_,
+                                                    *dashboards_view_, *selection_service_, *action_pipeline_,
+                                                    *appearance_service_},
+        this);
+    connect(dashboards_view_, &modules::dashboard::DashboardsView::showDashboardRequested, dashboard_view_,
+            [this](const QString& id) { dashboard_view_->showDashboard(id); });
+    connect(dashboards_view_, &modules::dashboard::DashboardsView::showChartRequested, dashboard_view_,
+            [this](const QString& id) { dashboard_view_->showChart(id); });
+    connect(dashboards_view_, &modules::dashboard::DashboardsView::refreshRequested, dashboard_view_,
+            [this]() { dashboard_view_->refresh(); });
     // B06 Automatic Color: the values, counts and colours in a temporary table,
     // as "Colour by property" does in the Properties panel.
     connect(filter_runner_, &bonsaiviewer::services::FilterRunner::autoColoured, this,
@@ -1664,6 +1725,10 @@ void MainWindow::setupMenuBar() {
                                QStringLiteral("Rule Result Tools"), clash_filter_tools_dock_, QStringLiteral("Analyze"));
     panel_manager_->adoptPanel(QStringLiteral("issues"),
                                QStringLiteral("BCF"), issues_panel_, QStringLiteral("Analyze"));
+    panel_manager_->adoptPanel(QStringLiteral("dashboards"),
+                               QStringLiteral("Dashboards"), dashboards_panel_, QStringLiteral("Analyze"));
+    panel_manager_->adoptPanel(QStringLiteral("dashboard_view"),
+                               QStringLiteral("Dashboard View"), dashboard_view_panel_, QStringLiteral("Analyze"));
 
     menu_bar_ = new modules::menubar::MenuBar(
         this, session_state_, viewport_widget_->viewport(),
