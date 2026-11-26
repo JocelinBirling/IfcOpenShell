@@ -358,6 +358,8 @@ set(BONSAIVIEWER_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/EditDialogs.h
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardsView.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardsView.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardView.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardView.h
     ${CMAKE_CURRENT_SOURCE_DIR}/bonsaiviewer_resources.qrc
 )
 
