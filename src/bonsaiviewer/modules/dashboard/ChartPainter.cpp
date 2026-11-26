@@ -786,11 +786,12 @@ QColor itemColour(const ChartDefinition& definition, const ChartResult& result, 
                                 light.greenF() + (base.greenF() - light.greenF()) * ratio,
                                 light.blueF() + (base.blueF() - light.blueF()) * ratio);
     }
+    case ChartType::Histogram:
+        // One colour per bar, or one for them all (the Chart Edition option).
+        return paletteColour(definition.palette, definition.colour_per_bar ? item : 0);
     case ChartType::BigNumber:
     case ChartType::Gauge:
-    case ChartType::Histogram:
-        // One colour for the whole chart (the bars of a histogram too).
-        return definition.type == ChartType::Histogram ? paletteColour(definition.palette, item) : paletteColour(definition.palette, 0);
+        return paletteColour(definition.palette, 0);
     default:
         return paletteColour(definition.palette, item);
     }

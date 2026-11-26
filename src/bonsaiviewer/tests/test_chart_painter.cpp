@@ -144,6 +144,15 @@ int main(int argc, char** argv) {
           "a message has no element");
     painter.end();
     check(paletteColour("superset", 0) != paletteColour("superset", 1), "a palette has distinct colours");
+    {
+        ChartDefinition histogram;
+        histogram.type = ChartType::Histogram;
+        ChartResult bins;
+        bins.items.resize(3);
+        check(itemColour(histogram, bins, 0) == itemColour(histogram, bins, 2), "the bars have one colour by default");
+        histogram.colour_per_bar = true;
+        check(itemColour(histogram, bins, 0) != itemColour(histogram, bins, 2), "or one colour per bar");
+    }
 
     std::cout << checks - failures << "/" << checks << " checks passed\n";
     return failures == 0 ? 0 : 1;

@@ -94,6 +94,8 @@ class ChartEditDialog : public components::Dialog {
     QComboBox* aggregation_combo_ = nullptr;
     QLabel* bins_label_ = nullptr;
     QSpinBox* bins_spin_ = nullptr;
+    QLabel* bar_colours_label_ = nullptr;
+    QComboBox* bar_colours_combo_ = nullptr;
     QLabel* target_label_ = nullptr;
     QDoubleSpinBox* target_spin_ = nullptr;
     QLabel* text_label_ = nullptr;

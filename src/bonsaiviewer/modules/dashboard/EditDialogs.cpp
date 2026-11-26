@@ -211,6 +211,12 @@ ChartEditDialog::ChartEditDialog(const EditContext& context,
     bins_spin_->setValue(definition_.bins);
     bins_label_ = new QLabel("Bins", options_box);
     options->addRow(bins_label_, bins_spin_);
+    bar_colours_combo_ = new QComboBox(options_box);
+    bar_colours_combo_->addItem("One colour", false);
+    bar_colours_combo_->addItem("One colour per bar", true);
+    bar_colours_combo_->setCurrentIndex(definition_.colour_per_bar ? 1 : 0);
+    bar_colours_label_ = new QLabel("Bar colours", options_box);
+    options->addRow(bar_colours_label_, bar_colours_combo_);
     target_spin_ = new QDoubleSpinBox(options_box);
     target_spin_->setRange(-1e12, 1e12);
     target_spin_->setDecimals(3);
@@ -304,6 +310,8 @@ void ChartEditDialog::rebuildFields() {
     aggregation_combo_->setVisible(aggregation);
     bins_label_->setVisible(definition_.type == ChartType::Histogram);
     bins_spin_->setVisible(definition_.type == ChartType::Histogram);
+    bar_colours_label_->setVisible(definition_.type == ChartType::Histogram);
+    bar_colours_combo_->setVisible(definition_.type == ChartType::Histogram);
     target_label_->setVisible(definition_.type == ChartType::Gauge);
     target_spin_->setVisible(definition_.type == ChartType::Gauge);
     text_label_->setVisible(definition_.type == ChartType::Text);
@@ -342,6 +350,7 @@ void ChartEditDialog::accept() {
     definition_.description = description_edit_->text().trimmed();
     definition_.aggregation = static_cast<Aggregation>(aggregation_combo_->currentData().toInt());
     definition_.bins = bins_spin_->value();
+    definition_.colour_per_bar = bar_colours_combo_->currentData().toBool();
     definition_.target = target_spin_->value();
     definition_.text = text_edit_->toPlainText();
     definition_.sort = static_cast<SortOrder>(sort_combo_->currentData().toInt());

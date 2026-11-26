@@ -41,6 +41,7 @@ ChartDocument chart(const QString& id, const QString& folder, const QString& nam
     document.definition.x_title = "Storeys";
     document.definition.palette = "warm";
     document.definition.bins = 12;
+    document.definition.colour_per_bar = true;
     document.definition.target = 250;
     document.definition.text = "Note";
     document.definition.selection.facets.push_back(bonsaiviewer::services::IdsFacet::entity("IFCWALL"));
@@ -101,6 +102,7 @@ int main() {
         check(c1 && c1->definition.x_title == "Storeys" && c1->definition.palette == "warm" &&
                   c1->definition.bins == 12 && c1->definition.target == 250 && c1->definition.text == "Note",
               "the options read back");
+        check(c1 && c1->definition.colour_per_bar, "the bar colours of a histogram read back");
         check(c1 && c1->definition.selection.facets.size() == 1 &&
                   c1->definition.selection.facets.front().name.simple == "IFCWALL",
               "the IDS filter reads back");
@@ -118,6 +120,23 @@ int main() {
               "another format is refused");
         check(!treeFromJson(QJsonObject{{"format", "bonsaiviewer-dashboards"}, {"version", 99}}, back, error),
               "a newer version is refused");
+    }
+    {
+        // Default: one colour for all the bars (a file without the option too).
+        ChartDocument plain = chart("p", "", "Plain");
+        plain.definition.colour_per_bar = false;
+        QJsonObject json = chartToJson(plain);
+        check(json["bar_colours"].toString() == "single" && !chartFromJson(json).definition.colour_per_bar,
+              "one colour for the bars by default");
+        json.remove("bar_colours");
+        check(!chartFromJson(json).definition.colour_per_bar && !ChartDefinition().colour_per_bar,
+              "a chart saved before the option has one colour");
+        // The picked values of a Filter Chart are a run state: never written.
+        DashboardTree tree;
+        tree.dashboards.push_back(dashboard("d", "", "B", {{"p"}}));
+        const QStringList keys = dashboardToJson(tree.dashboards.front()).keys();
+        check(keys == QStringList({"folder", "id", "name", "rows", "subtitle", "title"}),
+              "a dashboard holds no filter values");
     }
     {
         // A row cannot hold more charts than its layout.

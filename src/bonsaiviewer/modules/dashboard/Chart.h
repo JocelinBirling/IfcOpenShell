@@ -95,7 +95,10 @@ struct ChartDefinition {
     QString x_title; // empty = automatic, derived from the field
     QString y_title;
     QString palette = QStringLiteral("superset");
-    int bins = 10;       // Histogram
+    int bins = 10; // Histogram
+    // Histogram: one colour per bar, else the first colour of the palette
+    // for all of them.
+    bool colour_per_bar = false;
     double target = 100; // Gauge: the end of the dial
     QString text;        // Text chart
     // Empty = no filter: all the elements of the loaded models.
