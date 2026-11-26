@@ -130,6 +130,7 @@ For every chart, whatever its type:
 - **Single left-click** on an element: selects in the 3D view the objects that compose this value. Ctrl / Shift extend the selection to several elements.
 - **Double left-click** on an element: isolates in the 3D view the objects of this value (if the element was not selected, only it is isolated).
 - **Right-click** on an element: menu **Select the Elements**, **Isolate the Elements**.
+- **Right-click** on an element or an empty zone of a chart: **Clear Selection** unselects at once every selected element of the chart (slices, bars, bubbles, cells…) and removes their objects from the 3D selection; disabled when nothing is selected. On a Filter Chart the entry is **Clear Filter**: it unchecks all the values and refreshes the charts of the dashboard.
 - **Right-click** on an empty zone of a chart: **Color the 3D Objects Like the Chart** — applies the chart's colours to the objects in the 3D view (same rule as the Color column, BonsaiViewer07).
 - Selection sync is bidirectional: selecting objects in the 3D view highlights the corresponding chart elements (BonsaiViewer02, BonsaiViewer07).
 
