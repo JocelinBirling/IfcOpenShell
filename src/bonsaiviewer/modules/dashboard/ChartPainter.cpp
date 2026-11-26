@@ -630,7 +630,9 @@ std::vector<ChartHit> paintTable(QPainter& painter, const QRectF& rect, const Ch
                          Qt::AlignLeft | Qt::AlignVCenter,
                          QString("… %1 more rows").arg(window.more));
     }
-    drawScrollBar(painter, QRectF(rect.left(), rect.top() + row_height, rect.width(), row_height * capacity), window.first, capacity, count, theme);
+    if (state.scroll) {
+        drawScrollBar(painter, QRectF(rect.left(), rect.top() + row_height, rect.width(), row_height * capacity), window.first, capacity, count, theme);
+    }
     return hits;
 }
 
@@ -704,7 +706,9 @@ std::vector<ChartHit> paintPivot(QPainter& painter, const QRectF& rect, const Ch
                          Qt::AlignLeft | Qt::AlignVCenter,
                          QString("… %1 more rows").arg(window.more));
     }
-    drawScrollBar(painter, QRectF(rect.left(), rect.top() + row_height, rect.width(), row_height * capacity), window.first, capacity, static_cast<int>(rows.size()), theme);
+    if (state.scroll) {
+        drawScrollBar(painter, QRectF(rect.left(), rect.top() + row_height, rect.width(), row_height * capacity), window.first, capacity, static_cast<int>(rows.size()), theme);
+    }
     if (shown_columns < column_count) {
         painter.setPen(theme.muted);
         painter.drawText(rect.adjusted(0, 0, -4, 0), Qt::AlignRight | Qt::AlignBottom, QString("%1 columns not shown").arg(column_count - shown_columns));
@@ -762,14 +766,21 @@ std::vector<ChartHit> paintFilter(QPainter& painter, const QRectF& rect, const C
         painter.setPen(theme.muted);
         painter.drawText(rect.adjusted(4, 0, -4, 0), Qt::AlignRight | Qt::AlignBottom, QString("… %1 more values").arg(count - last));
     }
-    drawScrollBar(painter, QRectF(rect.left(), rect.top() + row_height, rect.width(), row_height * lines), window.first, lines, line_count, theme);
+    if (state.scroll) {
+        drawScrollBar(painter, QRectF(rect.left(), rect.top() + row_height, rect.width(), row_height * lines), window.first, lines, line_count, theme);
+    }
     return hits;
 }
 
 void paintText(QPainter& painter, const QRectF& rect, const ChartDefinition& definition, const ChartTheme& theme) {
     painter.save();
     QFont font = painter.font();
-    font.setPointSizeF(font.pointSizeF() * 1.15);
+    // A font set in pixels (the PDF, the previews) has no point size.
+    if (font.pixelSize() > 0) {
+        font.setPixelSize(std::max(1, static_cast<int>(std::lround(font.pixelSize() * 1.15))));
+    } else {
+        font.setPointSizeF(font.pointSizeF() * 1.15);
+    }
     painter.setFont(font);
     painter.setPen(theme.text);
     painter.drawText(rect.adjusted(8, 8, -8, -8), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, definition.text.isEmpty() ? QStringLiteral("(no text)") : definition.text);
