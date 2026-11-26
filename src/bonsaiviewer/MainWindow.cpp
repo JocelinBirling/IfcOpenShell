@@ -757,25 +757,8 @@ void MainWindow::setupRibbon() {
     // Its buttons are a dock panel (Rule Result Tools), not a band.
     specific_panel->addTab(QStringLiteral("Manage Rule Result"));
     specific_panel->addTab(QStringLiteral("BCF"));
-    // BonsaiViewer25: the Dashboards and Dashboard View buttons.
-    const int dashboard_page = specific_panel->addTab(QStringLiteral("Dashboard"));
-    {
-        auto* page = new QWidget(specific_panel);
-        auto* row = new QHBoxLayout(page);
-        row->setContentsMargins(2, 4, 2, 4);
-        row->setSpacing(0);
-        auto* refresh = components::buttons::makeButton("Refresh", ":/icons/refresh-double.svg", this);
-        connect(refresh, &QToolButton::clicked, this, [this]() { dashboard_view_->refresh(); });
-        auto* pdf = components::buttons::makeButton("PDF Export", ":/icons/download-square.svg", this);
-        connect(pdf, &QToolButton::clicked, this, [this]() { dashboard_view_->exportPdf(); });
-        components::buttons::addButtonGroups(row, {
-            components::buttons::makeButtonGroup("DASHBOARD", {makePanelToggle("Dashboards", dashboards_panel_),
-                                                               makePanelToggle("Dashboard View", dashboard_view_panel_),
-                                                               refresh, pdf}, this),
-        });
-        row->addStretch(1);
-        specific_panel->setContent(dashboard_page, page);
-    }
+    // BonsaiViewer25: no band; the panels have their own buttons (Window menu, panel toolbars).
+    specific_panel->addTab(QStringLiteral("Dashboard"));
     specific_index_.insert(QStringLiteral("inspect"), specific_panel->addTab(QStringLiteral("Inspect")));
     // Order below the tabs: the tab ribbon, then the specific panel.
     shell_layout->addWidget(ribbon_band);
