@@ -49,16 +49,8 @@ void ChartWidget::setFilterValues(const QSet<QString>& values) {
 
 void ChartWidget::updateHighlight() {
     state_.highlighted.clear();
-    if (result_ == nullptr || selection_.empty()) {
-        return;
-    }
-    for (size_t i = 0; i < result_->items.size(); ++i) {
-        for (std::uint32_t object : result_->items[i].objects) {
-            if (selection_.count(object) > 0) {
-                state_.highlighted.insert(static_cast<int>(i));
-                break;
-            }
-        }
+    if (result_ != nullptr) {
+        state_.highlighted = selectedItems(*result_, selection_);
     }
 }
 
@@ -87,12 +79,7 @@ std::vector<std::uint32_t> ChartWidget::objectsOf(int item) const {
 }
 
 std::vector<std::uint32_t> ChartWidget::highlightedObjects() const {
-    std::vector<std::uint32_t> objects;
-    for (int item : state_.highlighted) {
-        const auto& more = result_->items[static_cast<size_t>(item)].objects;
-        objects.insert(objects.end(), more.begin(), more.end());
-    }
-    return objects;
+    return result_ != nullptr ? objectsOfItems(*result_, state_.highlighted) : std::vector<std::uint32_t>();
 }
 
 void ChartWidget::mouseMoveEvent(QMouseEvent* event) {

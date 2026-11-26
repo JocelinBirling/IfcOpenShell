@@ -347,6 +347,33 @@ ChartResult computeChart(const ChartDefinition& definition, const std::vector<QS
     return result;
 }
 
+std::unordered_set<int> selectedItems(const ChartResult& result, const std::unordered_set<std::uint32_t>& selection) {
+    std::unordered_set<int> items;
+    if (selection.empty()) {
+        return items;
+    }
+    for (size_t i = 0; i < result.items.size(); ++i) {
+        for (std::uint32_t object : result.items[i].objects) {
+            if (selection.count(object) > 0) {
+                items.insert(static_cast<int>(i));
+                break;
+            }
+        }
+    }
+    return items;
+}
+
+std::vector<std::uint32_t> objectsOfItems(const ChartResult& result, const std::unordered_set<int>& items) {
+    std::vector<std::uint32_t> objects;
+    for (int item : items) {
+        if (item >= 0 && item < static_cast<int>(result.items.size())) {
+            const auto& more = result.items[static_cast<size_t>(item)].objects;
+            objects.insert(objects.end(), more.begin(), more.end());
+        }
+    }
+    return objects;
+}
+
 QString formatNumber(double value) {
     const QLocale locale;
     if (std::abs(value - std::round(value)) < 1e-9 && std::abs(value) < 1e15) {

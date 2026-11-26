@@ -20,6 +20,7 @@
 #include <QString>
 #include <QStringList>
 #include <QVariant>
+#include <unordered_set>
 #include <vector>
 
 namespace bonsaiviewer::modules::dashboard {
@@ -73,6 +74,11 @@ std::vector<QString> recordRoles(const ChartDefinition& definition);
 // Groups the records by the dimensions of the chart, aggregates the metrics
 // and sorts the items. `roles` gives the role of each record value.
 ChartResult computeChart(const ChartDefinition& definition, const std::vector<QString>& roles, const std::vector<ChartRecord>& records);
+
+// The items holding objects of the 3D selection (highlighted in the chart).
+std::unordered_set<int> selectedItems(const ChartResult& result, const std::unordered_set<std::uint32_t>& selection);
+// The objects of some items (Clear Selection removes them from the 3D selection).
+std::vector<std::uint32_t> objectsOfItems(const ChartResult& result, const std::unordered_set<int>& items);
 
 // The formatted value of a number (no trailing zeros, thousands separators).
 QString formatNumber(double value);

@@ -56,6 +56,9 @@ class ChartWidget : public QWidget {
 
     const ChartDefinition& definition() const { return definition_; }
     std::shared_ptr<const ChartResult> result() const { return result_; }
+    // The elements holding objects of the 3D selection, and their objects.
+    bool hasSelectedItems() const { return !state_.highlighted.empty(); }
+    std::vector<std::uint32_t> highlightedObjects() const;
 
   protected:
     void paintEvent(QPaintEvent* event) override;
@@ -70,8 +73,6 @@ class ChartWidget : public QWidget {
   private:
     int itemAt(const QPointF& position) const;
     std::vector<std::uint32_t> objectsOf(int item) const;
-    // The objects of the highlighted elements.
-    std::vector<std::uint32_t> highlightedObjects() const;
     void updateHighlight();
 
     ChartDefinition definition_;

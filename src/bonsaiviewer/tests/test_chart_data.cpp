@@ -2,6 +2,7 @@
 // The aggregation of the charts of the dashboards (target bonsaiviewer_chart_data_tests).
 #include "modules/dashboard/ChartData.h"
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <QLocale>
@@ -227,6 +228,17 @@ int main() {
     check(!missingField(incomplete).isEmpty(), "a bubble chart needs its fields");
     check(missingField(bubble).isEmpty(), "a complete bubble chart");
 
+    // Clear Selection: the elements holding selected objects, and their objects.
+    {
+        const auto r = computeChart(pie, {"dimension"}, {{1, {QString("IfcWall")}}, {2, {QString("IfcWall")}}, {3, {QString("IfcSlab")}}, {4, {QString("IfcDoor")}}});
+        check(selectedItems(r, {}).empty(), "nothing selected: no element to clear");
+        const auto items = selectedItems(r, {2, 4});
+        check(items.size() == 2, "the elements holding a selected object");
+        auto objects = objectsOfItems(r, items);
+        std::sort(objects.begin(), objects.end());
+        check(objects == std::vector<std::uint32_t>({1, 2, 4}), "Clear Selection removes all the objects of the selected elements");
+        check(objectsOfItems(r, {99}).empty(), "an unknown element has no object");
+    }
     check(formatNumber(2.5) == "2.5" && formatNumber(3) == "3" && formatNumber(0.1234) == "0.123",
           "numbers are formatted without trailing zeros");
 

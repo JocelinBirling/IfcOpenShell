@@ -724,6 +724,22 @@ void DashboardView::showChartMenu(const Shown& shown, int item, const std::vecto
         });
         menu.addSeparator();
     }
+    // Unselect every element of the chart at once: on a Filter Chart, the
+    // picked values; else the objects of the selected elements in the 3D view.
+    const ChartDocument* document = s_.store.tree().chart(chart_id);
+    if (document != nullptr && document->definition.type == ChartType::Filter) {
+        const QString context = !dashboard_id_.isEmpty() ? dashboard_id_ : back_dashboard_;
+        QAction* clear = menu.addAction("Clear Filter", this, [this, context, chart_id] {
+            filters_[context].remove(chart_id);
+            evaluate(false);
+        });
+        clear->setEnabled(!filters_.value(context).value(chart_id).isEmpty());
+    } else {
+        const std::vector<std::uint32_t> selected = shown.widget->highlightedObjects();
+        QAction* clear = menu.addAction("Clear Selection", this, [this, selected] { selectObjects(selected, false, true); });
+        clear->setEnabled(shown.widget->hasSelectedItems());
+    }
+    menu.addSeparator();
     if (slot.row >= 0) {
         menu.addAction("Show Chart Full", this, [this, chart_id] { showChart(chart_id, dashboard_id_); });
     }
