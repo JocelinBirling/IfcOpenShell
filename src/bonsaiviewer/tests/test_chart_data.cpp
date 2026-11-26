@@ -239,6 +239,31 @@ int main() {
         check(objects == std::vector<std::uint32_t>({1, 2, 4}), "Clear Selection removes all the objects of the selected elements");
         check(objectsOfItems(r, {99}).empty(), "an unknown element has no object");
     }
+    // Display: the value, its share of the total (one decimal), or both.
+    {
+        check(displayValue(ValueDisplay::Value, 12.5, 50) == "12.5", "Display Value");
+        check(displayValue(ValueDisplay::Percentage, 12.5, 50) == "25.0 %", "Display Percentage of total, one decimal");
+        check(displayValue(ValueDisplay::ValueAndPercentage, 1, 3) == "1 (33.3 %)", "Display Value and percentage");
+        check(displayValue(ValueDisplay::Percentage, 5, 0) == "0.0 %", "a zero total gives 0 %");
+        // The total of a chart: its items on the filtered scope.
+        ChartDefinition shares;
+        shares.type = ChartType::Pie;
+        shares.fields.insert("dimension", category(ChartField::Source::IfcClass));
+        const auto r = computeChart(shares, {"dimension"}, {{1, {QString("IfcWall")}}, {2, {QString("IfcWall")}}, {3, {QString("IfcWall")}}, {4, {QString("IfcSlab")}}});
+        check(near(displayTotal(shares, r), 4) && displayValue(ValueDisplay::Percentage, r.items.front().values.front(), displayTotal(shares, r)) == "75.0 %",
+              "the share of a slice in the chart");
+        const auto filtered = computeChart(shares, {"dimension"}, {{1, {QString("IfcWall")}}, {4, {QString("IfcSlab")}}});
+        check(near(displayTotal(shares, filtered), 2), "the total follows the filtered scope");
+        const auto bubbles = computeChart(bubble, recordRoles(bubble), {{1, {QString("A"), 1.0, 1.0, QString("g")}}, {2, {QString("A"), 1.0, 1.0, QString("g")}}, {3, {QString("B"), 1.0, 1.0, QString("g")}}});
+        check(near(displayTotal(bubble, bubbles), 3), "the total of a bubble chart is its sizes");
+        ChartDefinition gauge;
+        gauge.type = ChartType::Gauge;
+        gauge.target = 200;
+        check(near(displayTotal(gauge, ChartResult()), 200), "a gauge shares its target");
+        check(!usesValueDisplay(ChartType::Text) && !usesValueDisplay(ChartType::Filter) && !usesValueDisplay(ChartType::BigNumber) &&
+                  usesValueDisplay(ChartType::Pie) && usesValueDisplay(ChartType::Gauge),
+              "Display applies where a share makes sense");
+    }
     check(formatNumber(2.5) == "2.5" && formatNumber(3) == "3" && formatNumber(0.1234) == "0.123",
           "numbers are formatted without trailing zeros");
 

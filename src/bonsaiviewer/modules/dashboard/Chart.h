@@ -51,6 +51,14 @@ enum class SortOrder {
     Ascending,
 };
 
+// How the values are shown (labels, tooltips, PDF): the value, its share of
+// the total of the chart (one decimal), or both. Presentation only.
+enum class ValueDisplay {
+    Value,
+    Percentage,
+    ValueAndPercentage,
+};
+
 // One field of a chart: an IFC property (BonsaiViewer26) or a category
 // (the IFC class or the spatial structure holding the element).
 struct ChartField {
@@ -99,6 +107,7 @@ struct ChartDefinition {
     // Histogram: one colour per bar, else the first colour of the palette
     // for all of them.
     bool colour_per_bar = false;
+    ValueDisplay display = ValueDisplay::Value;
     double target = 100; // Gauge: the end of the dial
     QString text;        // Text chart
     // Empty = no filter: all the elements of the loaded models.
@@ -116,6 +125,11 @@ QString aggregationLabel(Aggregation aggregation);
 QString aggregationKey(Aggregation aggregation);
 Aggregation aggregationFromKey(const QString& key);
 QString fieldSourceLabel(ChartField::Source source);
+QString valueDisplayLabel(ValueDisplay display);
+QString valueDisplayKey(ValueDisplay display);
+ValueDisplay valueDisplayFromKey(const QString& key);
+// The types where Display applies (not Text, Filter and Big Number).
+bool usesValueDisplay(ChartType type);
 QString fieldSourceKey(ChartField::Source source);
 ChartField::Source fieldSourceFromKey(const QString& key);
 

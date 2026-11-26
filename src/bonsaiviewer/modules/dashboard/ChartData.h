@@ -80,6 +80,15 @@ std::unordered_set<int> selectedItems(const ChartResult& result, const std::unor
 // The objects of some items (Clear Selection removes them from the 3D selection).
 std::vector<std::uint32_t> objectsOfItems(const ChartResult& result, const std::unordered_set<int>& items);
 
+// A value as Display asks: "12.5", "25.0 %" or "12.5 (25.0 %)"; the share
+// is of `total` (the chart's, on its filtered scope), with one decimal.
+QString displayValue(ValueDisplay display, double value, double total);
+// The share of a value in a total, in percent (0 for a zero total).
+double percentOf(double value, double total);
+// The total the shares of a chart are taken of: the sum of its items' main
+// value (sizes for a bubble chart); the target for a gauge.
+double displayTotal(const ChartDefinition& definition, const ChartResult& result);
+
 // The formatted value of a number (no trailing zeros, thousands separators).
 QString formatNumber(double value);
 

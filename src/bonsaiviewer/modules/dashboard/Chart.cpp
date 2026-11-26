@@ -134,6 +134,44 @@ QString fieldSourceLabel(ChartField::Source source) {
     return {};
 }
 
+QString valueDisplayLabel(ValueDisplay display) {
+    switch (display) {
+    case ValueDisplay::Value:
+        return "Value";
+    case ValueDisplay::Percentage:
+        return "Percentage of total";
+    case ValueDisplay::ValueAndPercentage:
+        return "Value and percentage";
+    }
+    return {};
+}
+
+QString valueDisplayKey(ValueDisplay display) {
+    switch (display) {
+    case ValueDisplay::Value:
+        return "value";
+    case ValueDisplay::Percentage:
+        return "percentage";
+    case ValueDisplay::ValueAndPercentage:
+        return "value_percentage";
+    }
+    return "value";
+}
+
+ValueDisplay valueDisplayFromKey(const QString& key) {
+    if (key == QLatin1String("percentage")) {
+        return ValueDisplay::Percentage;
+    }
+    if (key == QLatin1String("value_percentage")) {
+        return ValueDisplay::ValueAndPercentage;
+    }
+    return ValueDisplay::Value;
+}
+
+bool usesValueDisplay(ChartType type) {
+    return type != ChartType::Text && type != ChartType::Filter && type != ChartType::BigNumber;
+}
+
 QString fieldSourceKey(ChartField::Source source) {
     switch (source) {
     case ChartField::Source::None:

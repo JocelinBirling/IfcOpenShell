@@ -374,6 +374,36 @@ std::vector<std::uint32_t> objectsOfItems(const ChartResult& result, const std::
     return objects;
 }
 
+double percentOf(double value, double total) {
+    return total != 0 ? 100.0 * value / total : 0.0;
+}
+
+QString displayValue(ValueDisplay display, double value, double total) {
+    const QString percent = QLocale().toString(percentOf(value, total), 'f', 1) + QStringLiteral(" %");
+    switch (display) {
+    case ValueDisplay::Value:
+        return formatNumber(value);
+    case ValueDisplay::Percentage:
+        return percent;
+    case ValueDisplay::ValueAndPercentage:
+        return QString("%1 (%2)").arg(formatNumber(value), percent);
+    }
+    return formatNumber(value);
+}
+
+double displayTotal(const ChartDefinition& definition, const ChartResult& result) {
+    if (definition.type == ChartType::Gauge) {
+        return definition.target;
+    }
+    // The size of the bubbles (their third value); the main value elsewhere.
+    const size_t index = definition.type == ChartType::Bubble ? 2 : 0;
+    double total = 0;
+    for (const ChartItem& item : result.items) {
+        total += index < item.values.size() ? item.values[index] : 0;
+    }
+    return total;
+}
+
 QString formatNumber(double value) {
     const QLocale locale;
     if (std::abs(value - std::round(value)) < 1e-9 && std::abs(value) < 1e15) {

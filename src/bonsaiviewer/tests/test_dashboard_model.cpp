@@ -46,6 +46,7 @@ ChartDocument chart(const QString& id, const QString& folder, const QString& nam
     document.definition.palette = "warm";
     document.definition.bins = 12;
     document.definition.colour_per_bar = true;
+    document.definition.display = ValueDisplay::ValueAndPercentage;
     document.definition.target = 250;
     document.definition.text = "Note";
     document.definition.selection.facets.push_back(bonsaiviewer::services::IdsFacet::entity("IFCWALL"));
@@ -110,6 +111,7 @@ int main(int argc, char** argv) {
                   c1->definition.bins == 12 && c1->definition.target == 250 && c1->definition.text == "Note",
               "the options read back");
         check(c1 && c1->definition.colour_per_bar, "the bar colours of a histogram read back");
+        check(c1 && c1->definition.display == ValueDisplay::ValueAndPercentage, "the Display option reads back");
         check(c1 && c1->definition.selection.facets.size() == 1 &&
                   c1->definition.selection.facets.front().name.simple == "IFCWALL",
               "the IDS filter reads back");
@@ -132,9 +134,13 @@ int main(int argc, char** argv) {
         // Default: one colour for all the bars (a file without the option too).
         ChartDocument plain = chart("p", "", "Plain");
         plain.definition.colour_per_bar = false;
+        plain.definition.display = ValueDisplay::Value;
         QJsonObject json = chartToJson(plain);
         check(json["bar_colours"].toString() == "single" && !chartFromJson(json).definition.colour_per_bar,
               "one colour for the bars by default");
+        check(json["display"].toString() == "value", "Display is written");
+        json.remove("display");
+        check(chartFromJson(json).definition.display == ValueDisplay::Value, "a chart saved before Display shows the values");
         json.remove("bar_colours");
         check(!chartFromJson(json).definition.colour_per_bar && !ChartDefinition().colour_per_bar,
               "a chart saved before the option has one colour");

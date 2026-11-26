@@ -233,6 +233,14 @@ ChartEditDialog::ChartEditDialog(const EditContext& context,
     bar_colours_combo_->setCurrentIndex(definition_.colour_per_bar ? 1 : 0);
     bar_colours_label_ = new QLabel("Bar colours", options_box);
     options->addRow(bar_colours_label_, bar_colours_combo_);
+    // The values, their share of the total, or both (labels, tooltips, PDF).
+    display_combo_ = new QComboBox(options_box);
+    for (ValueDisplay display : {ValueDisplay::Value, ValueDisplay::Percentage, ValueDisplay::ValueAndPercentage}) {
+        display_combo_->addItem(valueDisplayLabel(display), int(display));
+    }
+    display_combo_->setCurrentIndex(std::max(0, display_combo_->findData(int(definition_.display))));
+    display_label_ = new QLabel("Display", options_box);
+    options->addRow(display_label_, display_combo_);
     target_spin_ = new QDoubleSpinBox(options_box);
     target_spin_->setRange(-1e12, 1e12);
     target_spin_->setDecimals(3);
@@ -335,6 +343,8 @@ void ChartEditDialog::rebuildFields() {
     bins_spin_->setVisible(definition_.type == ChartType::Histogram);
     bar_colours_label_->setVisible(definition_.type == ChartType::Histogram);
     bar_colours_combo_->setVisible(definition_.type == ChartType::Histogram);
+    display_label_->setVisible(usesValueDisplay(definition_.type));
+    display_combo_->setVisible(usesValueDisplay(definition_.type));
     target_label_->setVisible(definition_.type == ChartType::Gauge);
     target_spin_->setVisible(definition_.type == ChartType::Gauge);
     text_label_->setVisible(definition_.type == ChartType::Text);
@@ -374,6 +384,7 @@ void ChartEditDialog::accept() {
     definition_.aggregation = static_cast<Aggregation>(aggregation_combo_->currentData().toInt());
     definition_.bins = bins_spin_->value();
     definition_.colour_per_bar = bar_colours_combo_->currentData().toBool();
+    definition_.display = static_cast<ValueDisplay>(display_combo_->currentData().toInt());
     definition_.target = target_spin_->value();
     definition_.text = text_edit_->toPlainText();
     definition_.sort = static_cast<SortOrder>(sort_combo_->currentData().toInt());

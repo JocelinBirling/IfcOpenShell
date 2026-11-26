@@ -166,7 +166,7 @@ QString ChartEvaluator::signature(const ChartDefinition& definition,
     document.definition = definition;
     QJsonObject json = chartToJson(document);
     // Presentation only: no new evaluation for these.
-    for (const char* key : {"name", "description", "x_title", "y_title", "palette", "text", "bar_colours"}) {
+    for (const char* key : {"name", "description", "x_title", "y_title", "palette", "text", "bar_colours", "display"}) {
         json.remove(key);
     }
     QJsonArray filter_json;

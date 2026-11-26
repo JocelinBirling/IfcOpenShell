@@ -17,6 +17,7 @@
 #include <numeric>
 #include <QFontMetricsF>
 #include <QImage>
+#include <QLocale>
 #include <QPainter>
 #include <QPalette>
 #include <QtMath>
@@ -224,7 +225,7 @@ std::vector<ChartHit> paintPie(QPainter& painter, const QRectF& rect, const Char
             const QPointF at(circle.center().x() + std::cos(middle) * diameter * 0.32,
                              circle.center().y() - std::sin(middle) * diameter * 0.32);
             painter.setPen(textOn(colour, theme.background));
-            painter.drawText(QRectF(at.x() - 30, at.y() - line / 2, 60, line), Qt::AlignCenter, QString("%1%").arg(std::round(100 * itemValue(result.items[i]) / total)));
+            painter.drawText(QRectF(at.x() - 50, at.y() - line / 2, 100, line), Qt::AlignCenter, displayValue(definition.display, itemValue(result.items[i]), total));
         }
         hits.push_back({slice, item});
         start -= span;
@@ -239,7 +240,7 @@ std::vector<ChartHit> paintPie(QPainter& painter, const QRectF& rect, const Char
             painter.setBrush(shade(itemColour(definition, result, i), i, state));
             painter.drawRect(QRectF(row.left(), row.center().y() - 5, 10, 10));
             painter.setPen(theme.text);
-            const QString text = QString("%1 (%2%)").arg(result.items[i].key).arg(std::round(1000 * itemValue(result.items[i]) / total) / 10);
+            const QString text = QString("%1 (%2)").arg(result.items[i].key, displayValue(definition.display, itemValue(result.items[i]), total));
             painter.drawText(row.adjusted(14, 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, metrics.elidedText(text, Qt::ElideRight, row.width() - 14));
             QPainterPath hit;
             hit.addRect(row);
@@ -367,7 +368,7 @@ std::vector<ChartHit> paintTreeMap(QPainter& painter, const QRectF& rect, const 
             if (box.width() > 40 && box.height() > metrics.height() * 2) {
                 painter.setPen(textOn(colour, theme.background));
                 const QString label = two_levels ? entry.sub_key : entry.key;
-                painter.drawText(box.adjusted(4, 2, -4, -2), Qt::AlignLeft | Qt::AlignTop, metrics.elidedText(label, Qt::ElideRight, box.width() - 8) + "\n" + formatNumber(itemValue(entry)));
+                painter.drawText(box.adjusted(4, 2, -4, -2), Qt::AlignLeft | Qt::AlignTop, metrics.elidedText(label, Qt::ElideRight, box.width() - 8) + "\n" + displayValue(definition.display, itemValue(entry), displayTotal(definition, result)));
             }
             QPainterPath hit;
             hit.addRect(box);
@@ -511,10 +512,10 @@ std::vector<ChartHit> paintGauge(QPainter& painter, const QRectF& rect, const Ch
     painter.setPen(theme.text);
     painter.drawText(QRectF(dial.left(), base - QFontMetricsF(font).height(), dial.width(), QFontMetricsF(font).height()),
                      Qt::AlignCenter,
-                     formatNumber(result.total));
+                     displayValue(definition.display, result.total, definition.target));
     painter.restore();
     painter.setPen(theme.muted);
-    painter.drawText(QRectF(rect.left(), base + 2, rect.width(), metrics.height()), Qt::AlignCenter, QString("%1% of the target %2").arg(std::round(100 * (definition.target != 0 ? result.total / definition.target : 0))).arg(formatNumber(definition.target)));
+    painter.drawText(QRectF(rect.left(), base + 2, rect.width(), metrics.height()), Qt::AlignCenter, QString("%1 % of the target %2").arg(QLocale().toString(percentOf(result.total, definition.target), 'f', 1), formatNumber(definition.target)));
     painter.drawText(QRectF(rect.left(), base + 2 + metrics.height(), rect.width(), metrics.height()), Qt::AlignCenter, metricLabel(definition));
     QPainterPath hit;
     hit.addRect(QRectF(dial.left(), dial.top() - thickness / 2, dial.width(), width / 2 + thickness));
@@ -613,10 +614,14 @@ std::vector<ChartHit> paintTable(QPainter& painter, const QRectF& rect, const Ch
         if (second) {
             cells << entry.sub_key;
         }
+        // Display applies to the value column: the metric, else the count.
+        const double total = displayTotal(definition, result);
         if (metric) {
-            cells << formatNumber(itemValue(entry));
+            cells << displayValue(definition.display, itemValue(entry), total);
+            cells << QString::number(entry.count);
+        } else {
+            cells << displayValue(definition.display, entry.count, total);
         }
-        cells << QString::number(entry.count);
         const QColor colour = !state.highlighted.empty() && !highlighted(i, state) ? theme.muted : theme.text;
         for (int c = 0; c < cells.size(); ++c) {
             drawCell(painter, QRectF(row.left() + 14 + c * column, row.top(), column, row_height), cells[c], c >= cells.size() - (metric ? 2 : 1) ? Qt::AlignRight : Qt::AlignLeft, colour, metrics);
@@ -691,14 +696,14 @@ std::vector<ChartHit> paintPivot(QPainter& painter, const QRectF& rect, const Ch
                 painter.setBrush(Qt::NoBrush);
                 painter.drawRect(cell.adjusted(1, 1, -1, -1));
             }
-            drawCell(painter, cell, formatNumber(itemValue(entry)), Qt::AlignRight, textOn(shade(itemColour(definition, result, item), item, state), theme.background), metrics);
+            drawCell(painter, cell, displayValue(definition.display, itemValue(entry), displayTotal(definition, result)), Qt::AlignRight, textOn(shade(itemColour(definition, result, item), item, state), theme.background), metrics);
             QPainterPath hit;
             hit.addRect(cell);
             hits.push_back({hit, item});
         }
         painter.save();
         painter.setFont(bold);
-        drawCell(painter, QRectF(rect.left() + header_width + (shown_columns - 1) * column, top, column, row_height), formatNumber(total), Qt::AlignRight, theme.text, metrics);
+        drawCell(painter, QRectF(rect.left() + header_width + (shown_columns - 1) * column, top, column, row_height), displayValue(definition.display, total, displayTotal(definition, result)), Qt::AlignRight, theme.text, metrics);
         painter.restore();
     }
     if (window.more > 0) {
@@ -880,22 +885,24 @@ QString itemTooltip(const ChartDefinition& definition, const ChartResult& result
     const auto escaped = [](const QString& text) { return text.toHtmlEscaped(); };
     switch (definition.type) {
     case ChartType::Histogram:
-        return QString("<b>%1</b><br>%2").arg(escaped(entry.key), elements);
+        return QString("<b>%1</b><br>Elements: %2").arg(escaped(entry.key), displayValue(definition.display, entry.count, displayTotal(definition, result)));
     case ChartType::Bubble:
         return QString("<b>%1</b>%2<br>%3: %4<br>%5: %6<br>%7: %8<br>%9")
-            .arg(escaped(entry.key), entry.sub_key.isEmpty() ? QString() : QString(" (%1)").arg(escaped(entry.sub_key)), escaped(metricLabel(definition, "x")), formatNumber(itemValue(entry, 0)), escaped(metricLabel(definition, "y")), formatNumber(itemValue(entry, 1)), escaped(metricLabel(definition, "size")), formatNumber(itemValue(entry, 2)), elements);
+            .arg(escaped(entry.key), entry.sub_key.isEmpty() ? QString() : QString(" (%1)").arg(escaped(entry.sub_key)), escaped(metricLabel(definition, "x")), formatNumber(itemValue(entry, 0)), escaped(metricLabel(definition, "y")), formatNumber(itemValue(entry, 1)), escaped(metricLabel(definition, "size")), displayValue(definition.display, itemValue(entry, 2), displayTotal(definition, result)), elements);
     case ChartType::BigNumber:
-    case ChartType::Gauge:
         return QString("<b>%1</b><br>%2<br>%3").arg(formatNumber(result.total), escaped(metricLabel(definition)), elements);
+    case ChartType::Gauge:
+        return QString("<b>%1</b><br>%2<br>%3").arg(displayValue(definition.display, result.total, definition.target), escaped(metricLabel(definition)), elements);
     case ChartType::PivotTable:
         return QString("<b>%1</b> × <b>%2</b><br>%3: %4<br>%5")
-            .arg(escaped(entry.key), escaped(entry.sub_key), escaped(metricLabel(definition)), formatNumber(itemValue(entry)), elements);
+            .arg(escaped(entry.key), escaped(entry.sub_key), escaped(metricLabel(definition)), displayValue(definition.display, itemValue(entry), displayTotal(definition, result)), elements);
     default: {
-        const double share = result.total != 0 ? 100 * itemValue(entry) / result.total : 0;
         const QString key = entry.sub_key.isEmpty() ? escaped(entry.key)
                                                     : QString("%1 / %2").arg(escaped(entry.key), escaped(entry.sub_key));
-        return QString("<b>%1</b><br>%2: %3 (%4%)<br>%5")
-            .arg(key, escaped(metricLabel(definition)), formatNumber(itemValue(entry)), formatNumber(std::round(share * 10) / 10), elements);
+        // A Filter Chart has no Display option: its counts.
+        const ValueDisplay display = usesValueDisplay(definition.type) ? definition.display : ValueDisplay::Value;
+        return QString("<b>%1</b><br>%2: %3<br>%4")
+            .arg(key, escaped(metricLabel(definition)), displayValue(display, itemValue(entry), displayTotal(definition, result)), elements);
     }
     }
 }

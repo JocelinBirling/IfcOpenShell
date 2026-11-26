@@ -244,6 +244,7 @@ QJsonObject chartToJson(const ChartDocument& chart) {
     json["palette"] = definition.palette;
     json["bins"] = definition.bins;
     json["bar_colours"] = definition.colour_per_bar ? "per_bar" : "single";
+    json["display"] = valueDisplayKey(definition.display);
     json["target"] = definition.target;
     json["text"] = definition.text;
     QJsonArray facets;
@@ -277,6 +278,8 @@ ChartDocument chartFromJson(const QJsonObject& json) {
     definition.palette = json["palette"].toString(QStringLiteral("superset"));
     definition.bins = std::clamp(json["bins"].toInt(10), 1, 200);
     definition.colour_per_bar = json["bar_colours"].toString() == QLatin1String("per_bar");
+    // A chart saved before the option shows the values.
+    definition.display = valueDisplayFromKey(json["display"].toString());
     definition.target = json["target"].toDouble(100);
     definition.text = json["text"].toString();
     for (const auto& value : json["filter"].toArray()) {
