@@ -94,6 +94,7 @@ Opened by **Add Chart** or **Edit** on a chart. Fields:
 - **Name** — required, unique within its folder.
 - **Description** — free text.
 - **Chart type** — dropdown of the catalogue above; changing the type keeps the fields that still apply.
+  - Each entry of the dropdown shows a small preview of its type, and the chosen type is shown larger beside a sentence of example (e.g. Pie: "The share of each IfcClass in the model."). The previews are drawn by the chart renderer itself on fixed example data, so they look like the real charts and need no image file.
 - **Fields** — one input per field of the chart type (e.g. X, Y, Size for the bubble chart; Metric for the big number; Rows, Columns, Values for the pivot table). Each field accepts either:
   - a **property**, chosen with the standard property field (BonsaiViewer26: Pset + Property inputs with completion on all the loaded models, and **Browse…**);
   - or an **attribute / category**: **IfcClass**, **IfcSite**, **IfcBuilding**, **IfcBuildingStorey**, picked in a category dropdown.
@@ -176,6 +177,7 @@ For every chart, whatever its type:
 - Decided (2026-11-26): the colours of a Histogram are an option of the Chart Edition window, saved with the chart (and its JSON): **one colour** for all the bars (default) or **one colour per bar**.
 - Decided (2026-11-26): a Table, a Pivot Table or a Filter Chart longer than its cell **scrolls** in the Dashboard View (mouse wheel); the PDF, a static rendering, cuts it with "… N more rows".
 - Decided (2026-11-26): the values picked in the Filter Charts are not saved.
+- Decided (2026-11-26): the Chart type dropdown of the Chart Edition window shows a preview of each type (drawn by the chart renderer on fixed example data) and a sentence of example for the chosen type.
 - Decided (2026-11-26): **Color the 3D Objects Like the Chart** paints in the colour layer of the Color column of the tables (BonsaiViewer07): the last one applied wins.
 
 ## Open Subject
