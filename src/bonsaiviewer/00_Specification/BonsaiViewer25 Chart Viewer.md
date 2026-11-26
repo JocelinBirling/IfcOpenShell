@@ -116,10 +116,15 @@ Opened by **Add Chart** or **Edit** on a chart. Fields:
 
 ### Dashboard composition
 
-- A dashboard is a **list of rows**; each row holds charts with one of these layouts:
-  - one chart on the full width;
-  - two charts side by side (50 / 50);
-  - one large chart (2/3) and one small (1/3).
+- A dashboard is a **list of rows**; each row holds 1 to 4 charts with one of these layouts (relative widths, left to right), chosen with **Set Layout** in the row's right-click menu:
+  - **1** — one chart on the full width;
+  - **2** — two charts side by side (50 / 50);
+  - **2:1** — one large chart (2/3) and one small (1/3);
+  - **1:2** — one small chart (1/3) and one large (2/3);
+  - **3** — three equal charts;
+  - **4** — four equal charts;
+  - **1:1:2**, **1:2:1**, **2:1:1** — three charts, one of them on half the row.
+- A chart dropped on a row takes a free place of its layout; on a full row, the row becomes the layout of equal charts with one more place (1 → 2 → 3 → 4); a row holds 4 charts at most. The PDF export lays the rows out with the same widths.
 - Charts are added to a row by **drag & drop from the tree** onto the row, or with **Add Chart** in the row's right-click menu (a picker lists the charts of the tree).
 - Rows, and charts inside a row, can be reordered by drag & drop.
 - The layout is deliberately limited to these row types: versatile, but simple to compose and to implement.
@@ -182,6 +187,7 @@ For every chart, whatever its type:
 - Decided (2026-11-26): the values picked in the Filter Charts are not saved.
 - Decided (2026-11-26): the Dashboard tab has no ribbon band; the Dashboards panel and the Dashboard View open from the Window menu, Refresh and PDF Export are in the panel toolbars.
 - Decided (2026-11-26): a **Display** option of the Chart Edition window shows the values, their percentage of the total (one decimal), or both; the total is taken on the filtered scope of the chart; the Gauge shows the percentage of its target; Big Number, Text and Filter Chart ignore it.
+- Decided (2026-11-26): the row layouts are extended with 1:2, 3 and 4 equal charts, 1:1:2, 1:2:1 and 2:1:1 (up to 4 charts per row), still chosen from presets in **Set Layout**; no free width, no border dragging, no row height. The dashboards saved before load unchanged.
 - Decided (2026-11-26): the Chart type dropdown of the Chart Edition window shows a preview of each type (drawn by the chart renderer on fixed example data) and a sentence of example for the chosen type.
 - Decided (2026-11-26): **Color the 3D Objects Like the Chart** paints in the colour layer of the Color column of the tables (BonsaiViewer07): the last one applied wins.
 
