@@ -21,8 +21,10 @@
 #include "../../services/UnifiedTreeBuilder.h"
 #include "../../SessionState.h"
 #include "../external_documents/View.h"
+#include "../filters/SelectionEditor.h"
 #include "../unified_tree/View.h"
 
+#include <QCheckBox>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -31,6 +33,7 @@
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QGroupBox>
+#include <QHash>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -57,6 +60,8 @@ constexpr auto kIfcConvertKey = "svgPlans/ifcconvert";
 GenerationDialog::GenerationDialog(const std::vector<UnifiedStorey>& storeys,
                                    const QMap<QString, int>& classes,
                                    const QString& folder,
+                                   services::IdsBridge& bridge,
+                                   std::function<QString()> ifc_path,
                                    QWidget* parent)
     : components::Dialog(parent) {
     setWindowTitle("Generate SVG Plans");
@@ -123,6 +128,23 @@ GenerationDialog::GenerationDialog(const std::vector<UnifiedStorey>& storeys,
     classes_layout->addWidget(class_list_);
     layout->addWidget(classes_box, 1);
 
+    // An optional IDS specification refines the elements (the editor of the
+    // chart filters, BonsaiViewer25, and of the filter layers).
+    auto* filter_box = new QGroupBox("Filter (IDS)", body);
+    auto* filter_layout = new QVBoxLayout(filter_box);
+    filter_check_ = new QCheckBox("Keep only the elements passing an IDS specification", filter_box);
+    filter_layout->addWidget(filter_check_);
+    filter_editor_ = new filters::SelectionEditor(bridge, std::move(ifc_path), filter_box);
+    filter_editor_->setFields(filters::SelectionEditor::defaultFields());
+    filter_editor_->setEnabled(false);
+    filter_editor_->setVisible(false);
+    filter_layout->addWidget(filter_editor_, 1);
+    connect(filter_check_, &QCheckBox::toggled, this, [this](bool checked) {
+        filter_editor_->setEnabled(checked);
+        filter_editor_->setVisible(checked);
+    });
+    layout->addWidget(filter_box, 1);
+
     auto* output = new QFormLayout();
     auto* folder_row = new QHBoxLayout();
     folder_edit_ = new QLineEdit(folder, body);
@@ -176,9 +198,19 @@ QString GenerationDialog::folder() const {
     return folder_edit_->text().trimmed();
 }
 
+services::IdsBridge::SelectionFields GenerationDialog::filter() const {
+    return filter_check_->isChecked() ? filter_editor_->fields() : services::IdsBridge::SelectionFields{};
+}
+
 void GenerationDialog::accept() {
     if (storeys().empty() || classes().isEmpty() || folder().isEmpty()) {
         return;
+    }
+    if (filter_check_->isChecked()) {
+        if (const QString error = filters::SelectionEditor::validationError(filter_editor_->fields()); !error.isEmpty()) {
+            services::popup::information(this, QString("Filter (IDS): %1.").arg(error));
+            return;
+        }
     }
     QDialog::accept();
 }
@@ -188,11 +220,12 @@ void GenerationDialog::accept() {
 GenerationController::GenerationController(SessionState& session,
                                            ViewportWindow& viewport,
                                            services::IfcDataAccess& data_access,
+                                           services::IdsBridge& bridge,
                                            unified_tree::UnifiedTreeView& unified,
                                            external_documents::ExternalDocumentsView& documents,
                                            QWidget* parent_widget,
                                            QObject* parent)
-    : QObject(parent), session_(session), viewport_(viewport), data_access_(data_access), unified_(unified), documents_(documents), parent_widget_(parent_widget) {}
+    : QObject(parent), session_(session), viewport_(viewport), data_access_(data_access), bridge_(bridge), unified_(unified), documents_(documents), parent_widget_(parent_widget) {}
 
 // IfcConvert: the setting, else next to the viewer in the build tree
 // (BUILD/bonsaiviewer/../ifcconvert), else in the PATH; asked once otherwise.
@@ -278,34 +311,107 @@ void GenerationController::generate(const QString& folder_id) {
         return;
     }
     classes["IfcSpace"] += 0; // offered even when no storey holds one
-    GenerationDialog dialog(storeys, classes, defaultFolder(), parent_widget_);
+    SessionState* session = &session_;
+    const auto active_path = [session]() -> QString {
+        const QString model_id = session->activeModelId();
+        const std::uint32_t id = model_id.isEmpty() ? 0 : session->sessionModelIdForModelId(model_id);
+        auto* loader = session->loader();
+        return loader != nullptr && id != 0 ? loader->filePath(id) : QString();
+    };
+    GenerationDialog dialog(storeys, classes, defaultFolder(), bridge_, active_path, parent_widget_);
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
+    auto request = std::make_shared<Request>();
+    request->storeys = storeys;
+    request->rows = dialog.storeys();
+    request->classes = dialog.classes();
+    request->folder = dialog.folder();
+    request->filter = dialog.filter();
+    folder_id_ = folder_id;
+    if (request->filter.facets.empty()) {
+        run(*request, nullptr);
+        return;
+    }
+    // The IDS filter is evaluated on every loaded model first.
+    std::vector<std::uint32_t> models;
+    for (std::uint32_t model : session_.sessionModelIds()) {
+        models.push_back(model);
+    }
+    session_.setStatusMessage("SVG Plans", "Evaluating the IDS filter…");
+    filterNextModel(request, std::make_shared<QSet<QString>>(), models);
+}
+
+void GenerationController::filterNextModel(std::shared_ptr<Request> request,
+                                           std::shared_ptr<QSet<QString>> passing,
+                                           std::vector<std::uint32_t> models) {
+    if (models.empty()) {
+        run(*request, passing.get());
+        return;
+    }
+    const std::uint32_t model = models.back();
+    models.pop_back();
+    auto* loader = session_.loader();
+    const QString path = loader != nullptr ? loader->filePath(model) : QString();
+    if (path.isEmpty()) {
+        filterNextModel(request, passing, models);
+        return;
+    }
+    QPointer<GenerationController> self(this);
+    bridge_.preview(path, request->filter, [self, request, passing, models, model](bool ok, std::vector<int> express_ids, const QString&) {
+        if (self == nullptr) {
+            return;
+        }
+        if (ok) {
+            QHash<int, QString> guid_of;
+            for (const auto& info : self->session_.elementRegistry()->basicElementInfoForModel(model)) {
+                guid_of.insert(info.ifc_id, info.guid);
+            }
+            for (int id : express_ids) {
+                const QString guid = guid_of.value(id);
+                if (!guid.isEmpty()) {
+                    passing->insert(guid);
+                }
+            }
+        }
+        self->filterNextModel(request, passing, models);
+    });
+}
+
+void GenerationController::run(const Request& request, const QSet<QString>* ids_guids) {
     const QString ifcconvert = ifcConvertPath();
     if (ifcconvert.isEmpty()) {
         services::popup::information(parent_widget_, "IfcConvert was not found: no plan generated.");
         return;
     }
+    rejected_by_ids_ = 0;
+    ids_filtered_ = ids_guids != nullptr;
 
     // One plan per checked storey; per storey, the elements of each model.
-    const QSet<QString> chosen_classes = dialog.classes();
-    const QString folder = dialog.folder();
+    const QSet<QString>& chosen_classes = request.classes;
+    const QString& folder = request.folder;
     auto* loader = session_.loader();
     std::vector<StoreyPlan> plans;
     QStringList existing;
-    for (const auto& [row, cut_height] : dialog.storeys()) {
-        const UnifiedStorey& storey = storeys[static_cast<size_t>(row)];
+    for (const auto& [row, cut_height] : request.rows) {
+        const UnifiedStorey& storey = request.storeys[static_cast<size_t>(row)];
         StoreyPlan plan;
         plan.name = storey.name;
         plan.elevation = storey.elevation;
         plan.cut_height = cut_height;
         plan.output_path = QDir(folder).filePath(planFileName(storey.name, QString("storey_%1").arg(row + 1)));
-        QMap<std::uint32_t, QStringList> guids;
+        // The elements of the storey per model: checked class, passing the IDS.
+        QMap<std::uint32_t, std::vector<ElementRow>> rows;
         for (std::uint32_t object : storey.objects) {
-            const auto info = data_access_.basicInfo(object);
-            if (info && chosen_classes.contains(info->type) && !info->guid.isEmpty()) {
-                guids[info->session_model_id] << info->guid;
+            if (const auto info = data_access_.basicInfo(object)) {
+                rows[info->session_model_id].push_back({info->guid, info->type});
+            }
+        }
+        QMap<std::uint32_t, QStringList> guids;
+        for (auto it = rows.cbegin(); it != rows.cend(); ++it) {
+            const QStringList selected = selectGuids(it.value(), chosen_classes, ids_guids, rejected_by_ids_);
+            if (!selected.isEmpty()) {
+                guids.insert(it.key(), selected);
             }
         }
         for (auto it = guids.cbegin(); it != guids.cend(); ++it) {
@@ -346,7 +452,6 @@ void GenerationController::generate(const QString& folder_id) {
         }
     }
 
-    folder_id_ = folder_id;
     generator_ = new Generator(ifcconvert, std::move(plans), chosen_classes.contains("IfcSpace"), this);
     progress_ = new QProgressDialog("Generating the SVG plans…", "Cancel", 0, std::max(1, generator_->jobCount()), parent_widget_);
     progress_->setWindowTitle("Generate SVG Plans");
@@ -393,6 +498,9 @@ void GenerationController::onFinished(const GenerationReport& report) {
     QString details;
     if (!lines.isEmpty()) {
         details += "Written:\n" + lines.join('\n') + "\n\n";
+    }
+    if (ids_filtered_) {
+        details += QString("Filter (IDS): %1 element(s) of the checked classes left out.\n\n").arg(rejected_by_ids_);
     }
     if (!report.skipped.isEmpty()) {
         details += "Skipped:\n" + report.skipped.join('\n');

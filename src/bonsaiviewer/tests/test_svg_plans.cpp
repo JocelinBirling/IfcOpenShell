@@ -108,6 +108,23 @@ int main() {
         check(!mergeSvgs({}, merged, error), "nothing to merge");
     }
 
+    // The elements drawn on a storey: a checked class, passing the IDS filter.
+    {
+        const std::vector<ElementRow> rows{{"S1", "IfcSpace"}, {"S2", "IfcSpace"}, {"W1", "IfcWall"}, {"D1", "IfcDoor"}, {"", "IfcSpace"}};
+        int rejected = 0;
+        check(selectGuids(rows, {"IfcSpace"}, nullptr, rejected) == QStringList({"S1", "S2"}) && rejected == 0,
+              "no IDS: the checked classes only");
+        check(selectGuids(rows, {"IfcSpace", "IfcWall"}, nullptr, rejected) == QStringList({"S1", "S2", "W1"}),
+              "several classes");
+        const QSet<QString> passing{"S2", "W1", "D1"};
+        rejected = 0;
+        check(selectGuids(rows, {"IfcSpace", "IfcWall"}, &passing, rejected) == QStringList({"S2", "W1"}) && rejected == 1,
+              "the IDS refines the checked classes and counts what it leaves out");
+        const QSet<QString> none;
+        rejected = 0;
+        check(selectGuids(rows, {"IfcSpace"}, &none, rejected).isEmpty() && rejected == 2, "an IDS passing nothing");
+    }
+
     std::cout << checks - failures << "/" << checks << " checks passed\n";
     return failures == 0 ? 0 : 1;
 }

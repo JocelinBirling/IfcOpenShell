@@ -121,6 +121,24 @@ QString freePath(const QString& path) {
     }
 }
 
+QStringList selectGuids(const std::vector<ElementRow>& rows,
+                        const QSet<QString>& classes,
+                        const QSet<QString>* ids_guids,
+                        int& rejected_by_ids) {
+    QStringList guids;
+    for (const ElementRow& row : rows) {
+        if (row.guid.isEmpty() || !classes.contains(row.ifc_class)) {
+            continue;
+        }
+        if (ids_guids != nullptr && !ids_guids->contains(row.guid)) {
+            ++rejected_by_ids;
+            continue;
+        }
+        guids << row.guid;
+    }
+    return guids;
+}
+
 bool mergeSvgs(const std::vector<SvgPart>& parts, QString& merged, QString& error) {
     if (parts.empty()) {
         error = "no SVG to merge";

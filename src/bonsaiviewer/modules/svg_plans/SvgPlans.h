@@ -14,6 +14,7 @@
 #define IFCINTERFACE_MODULES_SVG_PLANS_SVGPLANS_H
 
 #include <array>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <vector>
@@ -60,6 +61,20 @@ QString filterFileContent(const QStringList& guids);
 QString planFileName(const QString& storey_name, const QString& fallback);
 // The path itself when free, else "<name>_1.svg", "<name>_2.svg"...
 QString freePath(const QString& path);
+
+// One element of a storey: its GlobalId and IFC class.
+struct ElementRow {
+    QString guid;
+    QString ifc_class;
+};
+// The GlobalIds to draw on a storey: a checked class and, with an IDS
+// filter (`ids_guids`, the GlobalIds passing it; null = no filter), passing
+// the filter. `rejected_by_ids` counts the elements of a checked class the
+// filter leaves out.
+QStringList selectGuids(const std::vector<ElementRow>& rows,
+                        const QSet<QString>& classes,
+                        const QSet<QString>* ids_guids,
+                        int& rejected_by_ids);
 
 // The SVG of one model on the storey.
 struct SvgPart {
