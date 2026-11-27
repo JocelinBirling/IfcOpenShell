@@ -3,13 +3,17 @@
 // every chart type is drawn on an image and gives its clickable elements.
 // An optional argument is a folder where the images are written.
 #include "modules/dashboard/ChartPainter.h"
+#include "modules/dashboard/DashboardModel.h"
 
 #include <algorithm>
 #include <iostream>
 #include <QDir>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QImage>
 #include <QPainter>
+#include <QPdfWriter>
+#include <QTemporaryDir>
 
 using namespace bonsaiviewer::modules::dashboard;
 
@@ -163,6 +167,36 @@ int main(int argc, char** argv) {
             }
         }
         check(!chartExample(type).isEmpty(), QString("%1 has an example").arg(chartTypeLabel(type)));
+    }
+    // The PDF of a row of 4 charts (the layout "4 Equal Charts"), as the
+    // PDF export lays it out.
+    {
+        QTemporaryDir folder;
+        const QString path = (out.isEmpty() ? folder.path() : out) + "/row_of_4.pdf";
+        QPdfWriter writer(path);
+        writer.setPageSize(QPageSize(QPageSize::A4));
+        writer.setPageOrientation(QPageLayout::Landscape);
+        writer.setResolution(96);
+        QPainter pdf(&writer);
+        check(pdf.isActive(), "the PDF opens");
+        const QRectF row(0, 40, writer.width(), (writer.height() - 40) / 2.0);
+        const auto cells = rowCells(DashboardRow::Layout::Four, row, 6);
+        check(cells.size() == 4, "a row of 4 has 4 cells");
+        int drawn = 0;
+        for (size_t c = 0; c < cells.size(); ++c) {
+            ChartDefinition filter;
+            filter.type = c % 2 == 0 ? ChartType::Filter : ChartType::Pie;
+            filter.fields.insert("dimension", field(ChartField::Source::IfcClass));
+            const ChartResult result = computeChart(filter, {"dimension"}, {{1, {QString("IfcWall")}}, {2, {QString("IfcSlab")}}});
+            pdf.drawRect(cells[c]);
+            drawn += paintChart(pdf, cells[c].adjusted(4, 4, -4, -4), filter, &result, {}, ChartTheme::print()).empty() ? 0 : 1;
+            check(cells[c].left() >= row.left() && cells[c].right() <= row.right() && (c == 0 || cells[c].left() > cells[c - 1].right()),
+                  QString("the cell %1 of the row of 4 is in the row, after the previous one").arg(c));
+            check(std::abs(cells[c].width() - cells[0].width()) < 1e-6, "the 4 cells have the same width");
+        }
+        pdf.end();
+        check(drawn == 4, "the 4 charts are drawn in the PDF");
+        check(QFileInfo(path).size() > 1000, "the PDF is written");
     }
     // Long lists: cut in the PDF, scrolled on screen.
     for (ChartType type : {ChartType::Table, ChartType::PivotTable, ChartType::Filter}) {

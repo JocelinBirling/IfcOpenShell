@@ -16,6 +16,7 @@
 #include "Chart.h"
 
 #include <QJsonObject>
+#include <QRectF>
 #include <QString>
 #include <vector>
 
@@ -30,19 +31,66 @@ struct ChartDocument {
     ChartDefinition definition;
 };
 
-// One row of a dashboard: one chart on the full width, two side by side
-// (50 / 50), or a large one (2/3) and a small one (1/3).
+// One row of a dashboard: 1 to 4 charts side by side, in one of the
+// layouts below (the relative widths of the charts, left to right).
 struct DashboardRow {
     enum class Layout {
-        One,
-        Two,
-        TwoOne,
+        One,       // 1
+        Two,       // 1 : 1
+        TwoOne,    // 2 : 1
+        OneTwo,    // 1 : 2
+        Three,     // 1 : 1 : 1
+        Four,      // 1 : 1 : 1 : 1
+        OneOneTwo, // 1 : 1 : 2
+        OneTwoOne, // 1 : 2 : 1
+        TwoOneOne, // 2 : 1 : 1
     };
     Layout layout = Layout::One;
     std::vector<QString> chart_ids; // at most capacity(layout)
 
-    static int capacity(Layout layout) { return layout == Layout::One ? 1 : 2; }
+    // The relative widths of the charts of a layout.
+    static std::vector<int> weights(Layout layout) {
+        switch (layout) {
+        case Layout::One:
+            return {1};
+        case Layout::Two:
+            return {1, 1};
+        case Layout::TwoOne:
+            return {2, 1};
+        case Layout::OneTwo:
+            return {1, 2};
+        case Layout::Three:
+            return {1, 1, 1};
+        case Layout::Four:
+            return {1, 1, 1, 1};
+        case Layout::OneOneTwo:
+            return {1, 1, 2};
+        case Layout::OneTwoOne:
+            return {1, 2, 1};
+        case Layout::TwoOneOne:
+            return {2, 1, 1};
+        }
+        return {1};
+    }
+    static int capacity(Layout layout) { return static_cast<int>(weights(layout).size()); }
 };
+
+// The cells of a row of `layout` in `row` (screen or PDF), `gap` between two.
+inline std::vector<QRectF> rowCells(DashboardRow::Layout layout, const QRectF& row, double gap) {
+    const std::vector<int> weights = DashboardRow::weights(layout);
+    int total = 0;
+    for (int weight : weights) {
+        total += weight;
+    }
+    std::vector<QRectF> cells;
+    double x = row.left();
+    for (int weight : weights) {
+        const double width = row.width() * weight / total;
+        cells.emplace_back(x + gap / 2, row.top(), width - gap, row.height());
+        x += width;
+    }
+    return cells;
+}
 
 struct DashboardDefinition {
     QString name;
@@ -93,6 +141,14 @@ struct DashboardTree {
 QString layoutKey(DashboardRow::Layout layout);
 DashboardRow::Layout layoutFromKey(const QString& key);
 QString layoutLabel(DashboardRow::Layout layout);
+// The layouts of the Set Layout menu, in menu order.
+std::vector<DashboardRow::Layout> allLayouts();
+// A full row receiving one more chart: the layout of equal widths with one
+// more place (1 → 2 → 3 → 4). False on a row of 4.
+bool growLayout(DashboardRow& row);
+// A chart dropped on a row: in a free place, else the row grows (above).
+// False on a full row of 4.
+bool addToRow(DashboardRow& row, const QString& chart_id);
 
 QJsonObject chartToJson(const ChartDocument& chart);
 ChartDocument chartFromJson(const QJsonObject& json);

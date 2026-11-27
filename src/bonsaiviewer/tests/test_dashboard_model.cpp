@@ -4,8 +4,11 @@
 #include "modules/dashboard/DashboardModel.h"
 #include "modules/dashboard/DashboardStore.h"
 
+#include <cmath>
 #include <iostream>
+#include <numeric>
 #include <QCoreApplication>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QStandardPaths>
 
@@ -150,6 +153,74 @@ int main(int argc, char** argv) {
         const QStringList keys = dashboardToJson(tree.dashboards.front()).keys();
         check(keys == QStringList({"folder", "id", "name", "rows", "subtitle", "title"}),
               "a dashboard holds no filter values");
+    }
+    // The layouts of Set Layout.
+    {
+        using Layout = DashboardRow::Layout;
+        const std::vector<std::pair<Layout, std::vector<int>>> expected{
+            {Layout::One, {1}}, {Layout::Two, {1, 1}}, {Layout::TwoOne, {2, 1}}, {Layout::OneTwo, {1, 2}}, {Layout::Three, {1, 1, 1}}, {Layout::Four, {1, 1, 1, 1}}, {Layout::OneOneTwo, {1, 1, 2}}, {Layout::OneTwoOne, {1, 2, 1}}, {Layout::TwoOneOne, {2, 1, 1}}};
+        check(allLayouts().size() == expected.size(), "nine layouts in the menu");
+        QStringList keys;
+        for (const auto& [layout, weights] : expected) {
+            const QString key = layoutKey(layout);
+            keys << key;
+            check(DashboardRow::weights(layout) == weights && DashboardRow::capacity(layout) == static_cast<int>(weights.size()),
+                  QString("the widths of the layout %1").arg(key));
+            check(layoutFromKey(key) == layout && !layoutLabel(layout).isEmpty(), QString("the layout %1 reads back").arg(key));
+            // A row of the layout, full, saved and reloaded.
+            DashboardDocument board = dashboard("d", "", "B", {});
+            DashboardRow row;
+            row.layout = layout;
+            for (size_t c = 0; c < weights.size(); ++c) {
+                row.chart_ids.push_back(QString("c%1").arg(c));
+            }
+            board.definition.rows.push_back(row);
+            const DashboardDocument back =
+                dashboardFromJson(QJsonDocument::fromJson(QJsonDocument(dashboardToJson(board)).toJson()).object());
+            check(back.definition.rows.size() == 1 && back.definition.rows[0].layout == layout &&
+                      back.definition.rows[0].chart_ids == row.chart_ids,
+                  QString("a row of the layout %1 is saved and reloaded").arg(key));
+            // The cells cover the row in proportion of the widths.
+            const auto cells = rowCells(layout, QRectF(0, 0, 1200, 300), 0);
+            double covered = 0;
+            for (size_t c = 0; c < cells.size(); ++c) {
+                covered += cells[c].width();
+                check(std::abs(cells[c].width() - 1200.0 * weights[c] / std::accumulate(weights.begin(), weights.end(), 0)) < 1e-6,
+                      QString("the cell %1 of the layout %2 has its width").arg(c).arg(key));
+            }
+            check(std::abs(covered - 1200) < 1e-6, QString("the layout %1 fills the row").arg(key));
+        }
+        check(keys == QStringList({"1", "2", "2:1", "1:2", "3", "4", "1:1:2", "1:2:1", "2:1:1"}), "the keys of the layouts");
+        check(layoutFromKey("5") == Layout::One, "an unknown layout is one chart");
+    }
+    {
+        // A dashboard saved before the new layouts loads as it was.
+        const QJsonObject old{{"id", "d"},
+                              {"name", "Old"},
+                              {"rows", QJsonArray{QJsonObject{{"layout", "1"}, {"charts", QJsonArray{"a"}}}, QJsonObject{{"layout", "2"}, {"charts", QJsonArray{"b", "c"}}}, QJsonObject{{"layout", "2:1"}, {"charts", QJsonArray{"d", "e"}}}}}};
+        const auto rows = dashboardFromJson(old).definition.rows;
+        check(rows.size() == 3 && rows[0].layout == DashboardRow::Layout::One && rows[1].layout == DashboardRow::Layout::Two &&
+                  rows[2].layout == DashboardRow::Layout::TwoOne && rows[2].chart_ids == std::vector<QString>({"d", "e"}),
+              "an old dashboard loads with its layouts and charts");
+    }
+    {
+        // Drag and drop on a row: a free place, else the row grows, up to 4.
+        DashboardRow row;
+        row.layout = DashboardRow::Layout::OneTwoOne;
+        row.chart_ids = {"a"};
+        check(addToRow(row, "b") && row.layout == DashboardRow::Layout::OneTwoOne && row.chart_ids.size() == 2,
+              "a free place keeps the layout");
+        check(addToRow(row, "c") && row.layout == DashboardRow::Layout::OneTwoOne, "the last place");
+        check(addToRow(row, "d") && row.layout == DashboardRow::Layout::Four && row.chart_ids.size() == 4,
+              "a full row of 3 becomes 4 equal charts");
+        check(!addToRow(row, "e") && row.chart_ids.size() == 4, "a row holds 4 charts at most");
+        DashboardRow one;
+        one.chart_ids = {"a"};
+        check(addToRow(one, "b") && one.layout == DashboardRow::Layout::Two, "a full row of 1 becomes 2 charts");
+        DashboardRow two;
+        two.layout = DashboardRow::Layout::TwoOne;
+        two.chart_ids = {"a", "b"};
+        check(addToRow(two, "c") && two.layout == DashboardRow::Layout::Three, "a full row of 2 becomes 3 equal charts");
     }
     {
         // A row cannot hold more charts than its layout.

@@ -196,16 +196,27 @@ QString layoutKey(DashboardRow::Layout layout) {
         return "2";
     case DashboardRow::Layout::TwoOne:
         return "2:1";
+    case DashboardRow::Layout::OneTwo:
+        return "1:2";
+    case DashboardRow::Layout::Three:
+        return "3";
+    case DashboardRow::Layout::Four:
+        return "4";
+    case DashboardRow::Layout::OneOneTwo:
+        return "1:1:2";
+    case DashboardRow::Layout::OneTwoOne:
+        return "1:2:1";
+    case DashboardRow::Layout::TwoOneOne:
+        return "2:1:1";
     }
     return "1";
 }
 
 DashboardRow::Layout layoutFromKey(const QString& key) {
-    if (key == QLatin1String("2")) {
-        return DashboardRow::Layout::Two;
-    }
-    if (key == QLatin1String("2:1")) {
-        return DashboardRow::Layout::TwoOne;
+    for (DashboardRow::Layout layout : allLayouts()) {
+        if (layoutKey(layout) == key) {
+            return layout;
+        }
     }
     return DashboardRow::Layout::One;
 }
@@ -218,8 +229,48 @@ QString layoutLabel(DashboardRow::Layout layout) {
         return "2 Charts (50 / 50)";
     case DashboardRow::Layout::TwoOne:
         return "2:1 (2/3 + 1/3)";
+    case DashboardRow::Layout::OneTwo:
+        return "1:2 (1/3 + 2/3)";
+    case DashboardRow::Layout::Three:
+        return "3 Equal Charts";
+    case DashboardRow::Layout::Four:
+        return "4 Equal Charts";
+    case DashboardRow::Layout::OneOneTwo:
+        return "1:1:2 (1/4 + 1/4 + 1/2)";
+    case DashboardRow::Layout::OneTwoOne:
+        return "1:2:1 (1/4 + 1/2 + 1/4)";
+    case DashboardRow::Layout::TwoOneOne:
+        return "2:1:1 (1/2 + 1/4 + 1/4)";
     }
     return {};
+}
+
+std::vector<DashboardRow::Layout> allLayouts() {
+    using Layout = DashboardRow::Layout;
+    return {Layout::One, Layout::Two, Layout::TwoOne, Layout::OneTwo, Layout::Three, Layout::Four, Layout::OneOneTwo, Layout::OneTwoOne, Layout::TwoOneOne};
+}
+
+bool growLayout(DashboardRow& row) {
+    switch (DashboardRow::capacity(row.layout)) {
+    case 1:
+        row.layout = DashboardRow::Layout::Two;
+        return true;
+    case 2:
+        row.layout = DashboardRow::Layout::Three;
+        return true;
+    case 3:
+        row.layout = DashboardRow::Layout::Four;
+        return true;
+    default:
+        return false;
+    }
+}
+bool addToRow(DashboardRow& row, const QString& chart_id) {
+    if (static_cast<int>(row.chart_ids.size()) >= DashboardRow::capacity(row.layout) && !growLayout(row)) {
+        return false;
+    }
+    row.chart_ids.push_back(chart_id);
+    return true;
 }
 
 QJsonObject chartToJson(const ChartDocument& chart) {
