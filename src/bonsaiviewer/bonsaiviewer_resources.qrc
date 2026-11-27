@@ -55,5 +55,8 @@
         <file alias="database.svg">icons/database.svg</file>
         <file alias="database-restore.svg">icons/database-restore.svg</file>
         <file alias="cube-bandage.svg">icons/cube-bandage.svg</file>
+        <file alias="dashboard.svg">icons/dashboard.svg</file>
+        <file alias="chart-bars.svg">icons/chart-bars.svg</file>
+        <file alias="arrow-left.svg">icons/arrow-left.svg</file>
     </qresource>
 </RCC>

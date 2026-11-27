@@ -25,13 +25,14 @@ Related specs: BonsaiViewer01 Menu Bar, BonsaiViewer02 Display Function, BonsaiV
   - **Dashboards** panel: whole left;
   - **Dashboard View**: center;
   - **3D view**: whole right, so the selection sync between charts and 3D is visible by default.
+- The Dashboard tab has **no ribbon band of its own** (Decided 2026-11-26): its functions would only repeat the panels' — the Dashboards panel and the Dashboard View are opened from the Window menu, Refresh and PDF Export are in the panel toolbars.
 - Tabs are added / renamed / deleted / reordered, and layouts are saved and restored at start-up, exactly as in BonsaiViewer21. The Dashboards panel and the Dashboard View are panels of the catalogue and can be added to any user tab.
 
 ### Panels
 
 #### Dashboards panel (tree)
 
-- Docked **left** of the **Dashboard** tab; opened with the ribbon **Dashboards** button or from the Window menu (BonsaiViewer01); **visible at start-up**.
+- Docked **left** of the **Dashboard** tab; opened from the Window menu (BonsaiViewer01); **visible at start-up**.
 - Tree of **folders**, **dashboards** and **charts**, each with its own icon so the three node types are recognizable at a glance.
 - **Empty state** (no node yet): "No dashboard yet. Right-click to add a folder, a dashboard or a chart."
 - Toolbar buttons:
@@ -94,6 +95,7 @@ Opened by **Add Chart** or **Edit** on a chart. Fields:
 - **Name** — required, unique within its folder.
 - **Description** — free text.
 - **Chart type** — dropdown of the catalogue above; changing the type keeps the fields that still apply.
+  - Each entry of the dropdown shows a small preview of its type, and the chosen type is shown larger beside a sentence of example (e.g. Pie: "The share of each IfcClass in the model."). The previews are drawn by the chart renderer itself on fixed example data, so they look like the real charts and need no image file.
 - **Fields** — one input per field of the chart type (e.g. X, Y, Size for the bubble chart; Metric for the big number; Rows, Columns, Values for the pivot table). Each field accepts either:
   - a **property**, chosen with the standard property field (BonsaiViewer26: Pset + Property inputs with completion on all the loaded models, and **Browse…**);
   - or an **attribute / category**: **IfcClass**, **IfcSite**, **IfcBuilding**, **IfcBuildingStorey**, picked in a category dropdown.
@@ -102,6 +104,7 @@ Opened by **Add Chart** or **Edit** on a chart. Fields:
 - **Sort** — ascending / descending on the main value.
 - **X axis title**, **Y axis title** — free text; empty = automatic, derived from the field.
 - **Colour palette** — dropdown of the predefined palettes.
+- **Display** — **Value**, **Percentage of total** or **Value and percentage**: how the values are shown in the labels, the tooltips and the PDF. The percentage (one decimal) is the share of the total of the chart, on its filtered scope (IDS filter, Run on Box and the Filter Charts of the dashboard). Pie, Tree Map, Table (the value column), Pivot Table (cells and totals), Histogram (tooltip: the elements of the bin) and Bubble (tooltip: the size, share of all the sizes) follow it; on a Gauge it is the percentage of the target; Big Number, Text and Filter Chart have no Display option. Saved with the chart (default Value); changing it does not evaluate the chart again.
 - Validation and buttons: **OK** is disabled until the name is filled and every required field of the chart type is set. **OK** saves the chart in the tree and closes the window; **Cancel** discards the changes.
 
 ### Dashboard Edition window
@@ -113,10 +116,15 @@ Opened by **Add Chart** or **Edit** on a chart. Fields:
 
 ### Dashboard composition
 
-- A dashboard is a **list of rows**; each row holds charts with one of these layouts:
-  - one chart on the full width;
-  - two charts side by side (50 / 50);
-  - one large chart (2/3) and one small (1/3).
+- A dashboard is a **list of rows**; each row holds 1 to 4 charts with one of these layouts (relative widths, left to right), chosen with **Set Layout** in the row's right-click menu:
+  - **1** — one chart on the full width;
+  - **2** — two charts side by side (50 / 50);
+  - **2:1** — one large chart (2/3) and one small (1/3);
+  - **1:2** — one small chart (1/3) and one large (2/3);
+  - **3** — three equal charts;
+  - **4** — four equal charts;
+  - **1:1:2**, **1:2:1**, **2:1:1** — three charts, one of them on half the row.
+- A chart dropped on a row takes a free place of its layout; on a full row, the row becomes the layout of equal charts with one more place (1 → 2 → 3 → 4); a row holds 4 charts at most. The PDF export lays the rows out with the same widths.
 - Charts are added to a row by **drag & drop from the tree** onto the row, or with **Add Chart** in the row's right-click menu (a picker lists the charts of the tree).
 - Rows, and charts inside a row, can be reordered by drag & drop.
 - The layout is deliberately limited to these row types: versatile, but simple to compose and to implement.
@@ -129,6 +137,7 @@ For every chart, whatever its type:
 - **Single left-click** on an element: selects in the 3D view the objects that compose this value. Ctrl / Shift extend the selection to several elements.
 - **Double left-click** on an element: isolates in the 3D view the objects of this value (if the element was not selected, only it is isolated).
 - **Right-click** on an element: menu **Select the Elements**, **Isolate the Elements**.
+- **Right-click** on an element or an empty zone of a chart: **Clear Selection** unselects at once every selected element of the chart (slices, bars, bubbles, cells…) and removes their objects from the 3D selection; disabled when nothing is selected. On a Filter Chart the entry is **Clear Filter**: it unchecks all the values and refreshes the charts of the dashboard.
 - **Right-click** on an empty zone of a chart: **Color the 3D Objects Like the Chart** — applies the chart's colours to the objects in the 3D view (same rule as the Color column, BonsaiViewer07).
 - Selection sync is bidirectional: selecting objects in the 3D view highlights the corresponding chart elements (BonsaiViewer02, BonsaiViewer07).
 
@@ -142,6 +151,8 @@ For every chart, whatever its type:
 - The **tree (folders, dashboards, charts) and all their configurations are saved with the project** and reloaded at start-up, like the tables (BonsaiViewer07) and the external documents (BonsaiViewer35).
 - **Export (JSON)** on a node writes one `.json` file holding the node and its children (charts with their full configuration, dashboards with their layout); **Import** reads it back. Only configurations are stored, never the model data.
 - On project open, charts are re-evaluated when a dashboard or a chart is displayed (or on **Refresh**), not at load time.
+- Opening a federation (`.ifcfed`) that holds a Dashboards tree **replaces** the current tree with it; a federation without one keeps the current tree.
+- The values picked in the Filter Charts are a run state: they are **not saved** (neither with the project nor in the JSON exports).
 
 ### PDF export
 
@@ -169,8 +180,17 @@ For every chart, whatever its type:
 - Decided (2026-11-22): the tree and the chart / dashboard configurations are saved with the project **and** can be exported / imported as JSON.
 - Decided (2026-11-22): the Filter Chart acts globally on all the charts of the dashboard.
 - Decided (2026-11-22): the auto-generation of the SVG plans is a separate spec (BonsaiViewer43); BonsaiViewer25 only loads user-provided SVGs.
+- Decided (2026-11-26): the charts are drawn natively with **QPainter** (the same drawing on screen and in the PDF); neither Qt Charts nor a web view (QWebEngine).
+- Decided (2026-11-26): opening a federation whose `.ifcfed` holds a Dashboards tree replaces the current tree with it.
+- Decided (2026-11-26): the colours of a Histogram are an option of the Chart Edition window, saved with the chart (and its JSON): **one colour** for all the bars (default) or **one colour per bar**.
+- Decided (2026-11-26): a Table, a Pivot Table or a Filter Chart longer than its cell **scrolls** in the Dashboard View (mouse wheel); the PDF, a static rendering, cuts it with "… N more rows".
+- Decided (2026-11-26): the values picked in the Filter Charts are not saved.
+- Decided (2026-11-26): the Dashboard tab has no ribbon band; the Dashboards panel and the Dashboard View open from the Window menu, Refresh and PDF Export are in the panel toolbars.
+- Decided (2026-11-26): a **Display** option of the Chart Edition window shows the values, their percentage of the total (one decimal), or both; the total is taken on the filtered scope of the chart; the Gauge shows the percentage of its target; Big Number, Text and Filter Chart ignore it.
+- Decided (2026-11-26): the row layouts are extended with 1:2, 3 and 4 equal charts, 1:1:2, 1:2:1 and 2:1:1 (up to 4 charts per row), still chosen from presets in **Set Layout**; no free width, no border dragging, no row height. The dashboards saved before load unchanged.
+- Decided (2026-11-26): the Chart type dropdown of the Chart Edition window shows a preview of each type (drawn by the chart renderer on fixed example data) and a sentence of example for the chosen type.
+- Decided (2026-11-26): **Color the 3D Objects Like the Chart** paints in the colour layer of the Color column of the tables (BonsaiViewer07): the last one applied wins.
 
 ## Open Subject
 
-- Rendering engine of the charts: native Qt charts vs embedded web view (QWebEngine + a JS charting library). Superset stays the UX reference either way.
 - Performance limits: maximum number of elements per chart evaluation (histograms, pivot tables) — to set with the first benchmarks.

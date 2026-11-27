@@ -133,6 +133,7 @@ QString value(const Entity& element, const QString& key, const QString& model_na
     try {
         if (key == QLatin1String("storey")) spatial(element, "IfcBuildingStorey", names);
         else if (key == QLatin1String("building")) spatial(element, "IfcBuilding", names);
+        else if (key == QLatin1String("site")) spatial(element, "IfcSite", names);
         else if (key == QLatin1String("space")) spatial(element, "IfcSpace", names);
         else if (key == QLatin1String("system")) groups(element, isSystem, names);
         else if (key == QLatin1String("group")) groups(element, isOtherGroup, names);

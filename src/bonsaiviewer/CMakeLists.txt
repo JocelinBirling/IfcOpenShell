@@ -367,6 +367,29 @@ set(BONSAIVIEWER_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/text_digger/Panel.h
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/text_digger/View.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/text_digger/View.h
+    # BonsaiViewer25: the Chart Viewer (dashboards).
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/Chart.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/Chart.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardModel.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardStore.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardStore.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartData.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartData.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartCache.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartCache.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartEvaluator.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartEvaluator.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartPainter.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartPainter.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartWidget.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartWidget.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/EditDialogs.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/EditDialogs.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardsView.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardsView.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardView.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardView.h
     ${CMAKE_CURRENT_SOURCE_DIR}/bonsaiviewer_resources.qrc
 )
 
@@ -563,6 +586,51 @@ add_executable(bonsaiviewer_ifc_trees_tests EXCLUDE_FROM_ALL
 target_include_directories(bonsaiviewer_ifc_trees_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(bonsaiviewer_ifc_trees_tests PRIVATE helpers Qt${QT_VERSION}::Core)
 add_test(NAME bonsaiviewer_ifc_trees_tests COMMAND bonsaiviewer_ifc_trees_tests)
+
+# BonsaiViewer25: the aggregation of the dashboard charts (Qt Core only; not built by default).
+add_executable(bonsaiviewer_chart_data_tests EXCLUDE_FROM_ALL
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/Chart.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartData.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_chart_data.cpp)
+target_include_directories(bonsaiviewer_chart_data_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(bonsaiviewer_chart_data_tests PRIVATE Qt${QT_VERSION}::Core)
+add_test(NAME bonsaiviewer_chart_data_tests COMMAND bonsaiviewer_chart_data_tests)
+
+# BonsaiViewer25: the drawing of the dashboard charts, offscreen (Qt Gui; not built by default).
+add_executable(bonsaiviewer_chart_painter_tests EXCLUDE_FROM_ALL
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/Chart.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartData.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartPainter.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_chart_painter.cpp)
+target_include_directories(bonsaiviewer_chart_painter_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(bonsaiviewer_chart_painter_tests PRIVATE Qt${QT_VERSION}::Core Qt${QT_VERSION}::Gui)
+add_test(NAME bonsaiviewer_chart_painter_tests COMMAND bonsaiviewer_chart_painter_tests)
+
+# BonsaiViewer25: the Dashboards tree and its JSON (the IDS filter of a chart
+# is written by the IDS bridge; not built by default).
+add_executable(bonsaiviewer_dashboard_model_tests EXCLUDE_FROM_ALL
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/Chart.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardModel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardStore.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardStore.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/ChartCache.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/services/PersistenceService.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/services/IdsBridge.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/services/IdsBridge.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/services/IdsEngine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ports/ifcopenshell_util/Attr.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ports/ifcopenshell_util/Classification.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ports/ifcopenshell_util/Element.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ports/ifcopenshell_util/Unit.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ports/ifctester/PyValue.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ports/ifctester/Restriction.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ports/ifctester/Facets.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ports/ifctester/Ids.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dashboard_model.cpp)
+set_target_properties(bonsaiviewer_dashboard_model_tests PROPERTIES AUTOMOC ON)
+target_include_directories(bonsaiviewer_dashboard_model_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(bonsaiviewer_dashboard_model_tests PRIVATE helpers Qt${QT_VERSION}::Core)
+add_test(NAME bonsaiviewer_dashboard_model_tests COMMAND bonsaiviewer_dashboard_model_tests)
 
 ifcopenshell_deploy_qt_runtime(BonsaiViewer)
 ifcopenshell_stage_app_bundle_dylibs(BonsaiViewer)

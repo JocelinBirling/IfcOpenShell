@@ -90,6 +90,10 @@ namespace bonsaiviewer::modules::table { class TableStore; }
 namespace bonsaiviewer::modules::table { class TablesPanel; }
 namespace bonsaiviewer::modules::table { class TablesView; }
 namespace bonsaiviewer::components { class Panel; }
+namespace bonsaiviewer::modules::dashboard { class ChartEvaluator; }
+namespace bonsaiviewer::modules::dashboard { class DashboardStore; }
+namespace bonsaiviewer::modules::dashboard { class DashboardsView; }
+namespace bonsaiviewer::modules::dashboard { class DashboardView; }
 class QTreeWidget;
 
 namespace bonsaiviewer::shell {
@@ -114,7 +118,7 @@ private:
     void setupLoader();
     void setupMenuBar();
     // TI21 phase 1: the workspace tabs (Home, Filter, Table, IDS, Diff,
-    // GeometryRule, Clash Filter) and their default panel layouts.
+    // GeometryRule, Clash Filter, BCF, Dashboard) and their default panel layouts.
     void setupWorkspaces();
     void applyWorkspaceDefaults(int index);
     // The Rule Result Tools panel on the top of the window (its default place).
@@ -263,6 +267,14 @@ private:
     // TI07 phase 2: the saved tables (folders and configurations) and their tree.
     bonsaiviewer::modules::table::TableStore* table_store_ = nullptr;
     bonsaiviewer::modules::table::TablesView* tables_view_ = nullptr;
+    // BonsaiViewer25: the Chart Viewer — the Dashboards tree, the Dashboard
+    // View, the saved tree and the evaluation of the charts.
+    components::Panel* dashboards_panel_ = nullptr;
+    components::Panel* dashboard_view_panel_ = nullptr;
+    bonsaiviewer::modules::dashboard::DashboardStore* dashboard_store_ = nullptr;
+    bonsaiviewer::modules::dashboard::ChartEvaluator* chart_evaluator_ = nullptr;
+    bonsaiviewer::modules::dashboard::DashboardsView* dashboards_view_ = nullptr;
+    bonsaiviewer::modules::dashboard::DashboardView* dashboard_view_ = nullptr;
 };
 
 } // namespace bonsaiviewer::shell

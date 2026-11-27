@@ -58,7 +58,10 @@ TablesView::TablesView(TablesPanel* panel, TableStore& store, QObject* parent)
       store_(store)
 {
     tree_panel_ = new bonsaiviewer::services::tree::TreePanelWidget(panel_->treeWidget(), this, this);
-    connect(&store_, &TableStore::changed, this, &TablesView::nodesChanged);
+    // Queued: a drop in the tree moves the node in the store while
+    // QTreeWidget::dropEvent still uses its items, which a rebuild at once
+    // would destroy (the crash fixed in the Dashboards tree).
+    connect(&store_, &TableStore::changed, this, &TablesView::nodesChanged, Qt::QueuedConnection);
 
     connect(panel_, &TablesPanel::newTableRequested, this,
             [this] { emit newTableRequested(targetFolder()); });

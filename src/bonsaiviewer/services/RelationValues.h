@@ -27,6 +27,7 @@ namespace bonsaiviewer::services::relations {
 //   model           Model           the IFC file name
 //   storey          Level           IfcBuildingStorey (contained or referenced)
 //   building        Building        IfcBuilding
+//   site            Site            IfcSite (read by value() only, not in all())
 //   space           Space           IfcSpace
 //   system          System          IfcSystem (not zones), by group assignment
 //   zone            Zone            IfcZone, of the element or of its space
