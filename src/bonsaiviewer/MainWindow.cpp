@@ -48,6 +48,8 @@
 #include "modules/searchbar/SearchBar.h"
 #include "modules/filters/View.h"
 #include "modules/filters/Panel.h"
+#include "modules/measurement/Panel.h"
+#include "modules/measurement/IfcMeasurements.h"
 #include "modules/table/Panel.h"
 #include "modules/table/TableStore.h"
 #include "modules/table/TablesPanel.h"
@@ -1100,6 +1102,9 @@ void MainWindow::setupPanels() {
     search_panel_ = new components::Panel(
         "Search and Query", new modules::todo::TodoPanel("Search and Query", this), this);
     filters_panel_ = new modules::filters::FiltersPanel(this);
+    // BonsaiViewer50: the Mesure Plus panel (M1-M5 measurement functions).
+    measurement_panel_ = new modules::measurement::MeasurementPanel(
+        selection_service_, session_state_, viewport_widget_->viewport(), this);
     table_panel_ = new modules::table::TablePanel(this);
     text_digger_panel_ = new modules::text_digger::TextDiggerPanel(this);
     ids_panel_ = new components::Panel("IDS", nullptr, this);
@@ -1149,6 +1154,7 @@ void MainWindow::setupPanels() {
     addDockWidget(Qt::RightDockWidgetArea, layers_panel_);
     addDockWidget(Qt::RightDockWidgetArea, stored_views_panel_);
     addDockWidget(Qt::RightDockWidgetArea, search_panel_);
+    addDockWidget(Qt::RightDockWidgetArea, measurement_panel_);
     addDockWidget(Qt::RightDockWidgetArea, audit_panel_);
     addDockWidget(Qt::RightDockWidgetArea, rule_dock_);
     addDockWidget(Qt::LeftDockWidgetArea, rule_library_dock_);
@@ -1183,7 +1189,8 @@ void MainWindow::setupPanels() {
     tabifyDockWidget(layers_panel_, stored_views_panel_);
     tabifyDockWidget(stored_views_panel_, search_panel_);
     tabifyDockWidget(search_panel_, filters_panel_);
-    tabifyDockWidget(filters_panel_, audit_panel_);
+    tabifyDockWidget(filters_panel_, measurement_panel_);
+    tabifyDockWidget(measurement_panel_, audit_panel_);
     tabifyDockWidget(audit_panel_, issues_panel_);
     properties_panel_->raise();
 
@@ -1191,6 +1198,7 @@ void MainWindow::setupPanels() {
     stored_views_panel_->hide();
     search_panel_->hide();
     filters_panel_->hide();
+    measurement_panel_->raise();
     table_panel_->hide();
     text_digger_panel_->hide();
     ids_panel_->hide();
@@ -1289,10 +1297,14 @@ void MainWindow::setupLoader() {
     // freshly loaded model cannot resurrect a disabled category.
     selection_service_ = new bonsaiviewer::services::SelectionService(
         *session_state_, *viewport_widget_->viewport(), this);
+    measurement_panel_->setSelectionService(selection_service_);
+    connect(measurement_panel_, &modules::measurement::MeasurementPanel::openSettingsRequested,
+            this, [this]() { modules::models::commands::openSettings(*session_state_, *this); });
     category_filter_ = new bonsaiviewer::services::CategoryOverrideFilter(
         *session_state_, *viewport_widget_->viewport(), this);
     active_view_ = new bonsaiviewer::services::ActiveView(
         *session_state_, *viewport_widget_->viewport(), *category_filter_);
+    measurement_panel_->setActiveView(active_view_);
     property_index_ = new bonsaiviewer::services::PropertyIndex(
         *session_state_->elementRegistry(), this);
     connect(session_state_, &bonsaiviewer::SessionState::modelGeometryReady, this,
@@ -1362,6 +1374,8 @@ void MainWindow::setupLoader() {
         *session_state_, *viewport_widget_->viewport(), *selection_service_, *active_view_, *appearance_service_,
         *category_filter_, this);
     bcf_view_ = new modules::bcf::BcfView(static_cast<modules::bcf::BcfPanel*>(issues_panel_), *bcf_viewpoints, this);
+    // BonsaiViewer50: the Mesure panel can create a BCF topic from a measure or a group.
+    measurement_panel_->setBcfView(bcf_view_);
     // BonsaiViewer06 Activate: the colours of the activated filters, forced,
     // applied by a runner of their own so they never touch the view.
     auto* forced_runner = new bonsaiviewer::services::FilterRunner(
@@ -1379,6 +1393,16 @@ void MainWindow::setupLoader() {
     table_view_ = new modules::table::TablePanelView(
         table_panel_, *session_state_, *ids_bridge_, *data_access_, *property_catalog_,
         *selection_service_, *action_pipeline_, *table_store_, *appearance_service_, *entity_set_store_, this);
+    // BonsaiViewer50 — Mesure Plus columns in the tables: recompute each
+    // measure from the 3D geometry of the row's element.
+    table_view_->setMeasureProvider(
+        [viewport = viewport_widget_->viewport(), registry = session_state_->elementRegistry()]
+        (std::uint32_t object_id, const QString& measure_id, QString* unit) -> double {
+            if (!viewport || !registry) return 0.0;
+            auto r = modules::measurement::runMeasureById(*viewport, *registry, object_id, measure_id);
+            if (unit) *unit = r.unit;
+            return r.value;
+        });
     tables_view_ = new modules::table::TablesView(tables_panel_, *table_store_, this);
     // BonsaiViewer35/36: the External Documents tree (tables joined to the
     // models, 2D plans as 3D-view backgrounds), persisted with the project.
@@ -1669,6 +1693,8 @@ void MainWindow::setupMenuBar() {
                                QStringLiteral("Search"), search_panel_, QStringLiteral("Properties"));
     panel_manager_->adoptPanel(QStringLiteral("filters"),
                                QStringLiteral("Filters"), filters_panel_, QStringLiteral("Analyze"));
+    panel_manager_->adoptPanel(QStringLiteral("measurement"),
+                               QStringLiteral("Mesure"), measurement_panel_, QStringLiteral("Analyze"));
     panel_manager_->adoptPanel(QStringLiteral("sheets"),
                                QStringLiteral("Table"), table_panel_, QStringLiteral("Analyze"));
     panel_manager_->adoptPanel(QStringLiteral("text_digger"),

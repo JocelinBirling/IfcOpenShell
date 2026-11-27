@@ -14,6 +14,7 @@
 #define IFCINTERFACE_MODULES_TABLE_VIEW_H
 
 #include "Table.h"
+#include "TableModel.h"
 
 #include <QObject>
 #include <QStringList>
@@ -37,7 +38,6 @@ class SelectionService;
 
 namespace bonsaiviewer::modules::table {
 
-class TableModel;
 class TablePanel;
 class TableProxy;
 class TableStore;
@@ -76,6 +76,10 @@ public:
     void showTemporaryTable(const QString& name, const std::vector<TableColumn>& columns,
                             const std::vector<std::uint32_t>& ids,
                             const std::unordered_map<std::uint32_t, QColor>& object_colours = {});
+
+    // BonsaiViewer50 — wire the Mesure Plus provider so Measure columns
+    // recompute their value from the 3D geometry of each row's element.
+    void setMeasureProvider(TableModel::MeasureProvider provider);
 
 private:
     struct ModelSource {
