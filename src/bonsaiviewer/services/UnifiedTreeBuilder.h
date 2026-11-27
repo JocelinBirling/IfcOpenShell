@@ -124,6 +124,8 @@ struct Node {
     std::string reason_text;      // tooltip: why the node is here
     int multiplicity = 1;         // Element: number of rooms it is listed in
     int count = 0;                // distinct elements below (each counted once)
+    // Level: the world elevation of its storey (metres), when known.
+    std::optional<double> elevation;
     std::vector<int> children;    // indices in Result::nodes
 };
 

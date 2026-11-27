@@ -477,6 +477,7 @@ private:
             node.label = anchor.name;
             node.model = anchor.model;
             node.ifc_id = anchor.ifc_id;
+            node.elevation = anchor.elevation;
             if (level.reason == Reason::LevelCreated) {
                 node.reason = Reason::LevelCreated;
             } else if (level.first_attachment != Reason::None) {
