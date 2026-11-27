@@ -100,7 +100,12 @@ ExternalDocumentsView::ExternalDocumentsView(SessionState& session, ViewportWind
     connect(panel_, &ExternalDocumentsPanel::generateSvgRequested, this,
             [this]() { emit generateSvgRequested(selectedFolderId()); });
     const auto update_generate = [this]() { panel_->setGenerateEnabled(!session_.sessionModelIds().isEmpty()); };
+    // Opening a project loads its models without modelsChanged: follow
+    // the project and the geometry of each model too.
     connect(&session_, &SessionState::modelsChanged, this, update_generate);
+    connect(&session_, &SessionState::projectOpened, this, update_generate);
+    connect(&session_, &SessionState::projectReset, this, update_generate);
+    connect(&session_, &SessionState::modelGeometryReady, this, update_generate);
     update_generate();
     connect(tree, &QTreeWidget::customContextMenuRequested, this, [this, tree](const QPoint& pos) {
         showItemContextMenu(tree->itemAt(pos), tree->viewport()->mapToGlobal(pos));
