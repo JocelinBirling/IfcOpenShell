@@ -596,6 +596,14 @@ target_include_directories(bonsaiviewer_chart_data_tests PRIVATE ${CMAKE_CURRENT
 target_link_libraries(bonsaiviewer_chart_data_tests PRIVATE Qt${QT_VERSION}::Core)
 add_test(NAME bonsaiviewer_chart_data_tests COMMAND bonsaiviewer_chart_data_tests)
 
+# BonsaiViewer43: the generation of the SVG plans, without IfcConvert (Qt Core only; not built by default).
+add_executable(bonsaiviewer_svg_plans_tests EXCLUDE_FROM_ALL
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/svg_plans/SvgPlans.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_svg_plans.cpp)
+target_include_directories(bonsaiviewer_svg_plans_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(bonsaiviewer_svg_plans_tests PRIVATE Qt${QT_VERSION}::Core)
+add_test(NAME bonsaiviewer_svg_plans_tests COMMAND bonsaiviewer_svg_plans_tests)
+
 # BonsaiViewer25: the drawing of the dashboard charts, offscreen (Qt Gui; not built by default).
 add_executable(bonsaiviewer_chart_painter_tests EXCLUDE_FROM_ALL
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/Chart.cpp
