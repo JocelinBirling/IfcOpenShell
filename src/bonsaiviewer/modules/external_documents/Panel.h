@@ -23,6 +23,7 @@
 
 #include "../../components/Panel.h"
 
+class QToolButton;
 class QTreeWidget;
 class QTreeWidgetItem;
 
@@ -39,13 +40,17 @@ public:
     explicit ExternalDocumentsPanel(QWidget* parent = nullptr);
 
     QTreeWidget* treeWidget() const { return tree_; }
+    // BonsaiViewer43: Generate SVG needs a loaded model.
+    void setGenerateEnabled(bool enabled);
 
 signals:
     void addFolderRequested();
     void importRequested();
+    void generateSvgRequested();
 
 private:
     QTreeWidget* tree_ = nullptr;
+    QToolButton* generate_button_ = nullptr;
 };
 
 } // namespace bonsaiviewer::modules::external_documents

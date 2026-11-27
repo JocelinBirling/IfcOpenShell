@@ -390,6 +390,13 @@ set(BONSAIVIEWER_FILES
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardsView.h
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardView.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/modules/dashboard/DashboardView.h
+    # BonsaiViewer43: the SVG plans of the unified storeys (IfcConvert).
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/svg_plans/SvgPlans.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/svg_plans/SvgPlans.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/svg_plans/Generator.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/svg_plans/Generator.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/svg_plans/PlanGeneration.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/modules/svg_plans/PlanGeneration.h
     ${CMAKE_CURRENT_SOURCE_DIR}/bonsaiviewer_resources.qrc
 )
 
