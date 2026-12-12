@@ -123,6 +123,8 @@ DashboardsView::DashboardsView(components::Panel* panel,
     connect(import_button, &QToolButton::clicked, this, [this] { importFile(targetFolder()); });
     connect(refresh_button_, &QToolButton::clicked, this, &DashboardsView::refreshRequested);
     connect(&session_, &SessionState::modelsChanged, this, &DashboardsView::updateActions);
+    // Opening a project loads its models without modelsChanged.
+    connect(&session_, &SessionState::modelGeometryReady, this, &DashboardsView::updateActions);
     connect(&session_, &SessionState::projectReset, this, &DashboardsView::updateActions);
     connect(&session_, &SessionState::projectAboutToSave, this, &DashboardsView::saveToProject);
     connect(&session_, &SessionState::projectOpened, this, [this](const QString&) { restoreFromProject(); });

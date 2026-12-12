@@ -97,6 +97,16 @@ ExternalDocumentsView::ExternalDocumentsView(SessionState& session, ViewportWind
 
     connect(panel_, &ExternalDocumentsPanel::addFolderRequested, this, &ExternalDocumentsView::addFolder);
     connect(panel_, &ExternalDocumentsPanel::importRequested, this, &ExternalDocumentsView::importDocuments);
+    connect(panel_, &ExternalDocumentsPanel::generateSvgRequested, this,
+            [this]() { emit generateSvgRequested(selectedFolderId()); });
+    const auto update_generate = [this]() { panel_->setGenerateEnabled(!session_.sessionModelIds().isEmpty()); };
+    // Opening a project loads its models without modelsChanged: follow
+    // the project and the geometry of each model too.
+    connect(&session_, &SessionState::modelsChanged, this, update_generate);
+    connect(&session_, &SessionState::projectOpened, this, update_generate);
+    connect(&session_, &SessionState::projectReset, this, update_generate);
+    connect(&session_, &SessionState::modelGeometryReady, this, update_generate);
+    update_generate();
     connect(tree, &QTreeWidget::customContextMenuRequested, this, [this, tree](const QPoint& pos) {
         showItemContextMenu(tree->itemAt(pos), tree->viewport()->mapToGlobal(pos));
     });
@@ -297,6 +307,10 @@ void ExternalDocumentsView::showItemContextMenu(QTreeWidgetItem* item, const QPo
     QMenu menu(panel_);
     menu.addAction(QStringLiteral("Add Folder"), this, &ExternalDocumentsView::addFolder);
     menu.addAction(QStringLiteral("Import Document"), this, &ExternalDocumentsView::importDocuments);
+    const QString target_folder = kind == QLatin1String("folder") ? item->data(0, kRoleId).toString() : QString();
+    QAction* generate = menu.addAction(QStringLiteral("Generate SVG Plans…"), this,
+                                       [this, target_folder]() { emit generateSvgRequested(target_folder); });
+    generate->setEnabled(!session_.sessionModelIds().isEmpty());
     if (kind == QLatin1String("folder")) {
         const QString folder_id = item->data(0, kRoleId).toString();
         menu.addSeparator();
@@ -352,6 +366,16 @@ void ExternalDocumentsView::importDocuments() {
     updatePlanOverlays();
     session_.setStatusMessage(QStringLiteral("External Documents"),
                               QStringLiteral("%1 document(s) imported").arg(paths.size()));
+}
+
+void ExternalDocumentsView::addGeneratedPlans(const std::vector<std::pair<QString, double>>& plans,
+                                              const QString& folder_id) {
+    for (const auto& [path, height_z] : plans) {
+        ExternalDocument& document = store_.addDocument(path, folder_id);
+        document.plan.height_z = height_z;
+        loadDocument(document);
+    }
+    updatePlanOverlays();
 }
 
 void ExternalDocumentsView::loadDocument(ExternalDocument& document) {

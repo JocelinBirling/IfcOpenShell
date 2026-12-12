@@ -2,7 +2,7 @@
 
 # BonsaiViewer43 - SVG Plan Generation
 
-Status: draft, to validate
+Status: phase 1 in development (branch bonsaiviewer43-svg-plans)
 
 ## Introduction
 
@@ -35,7 +35,7 @@ Related specs: BonsaiViewer02 Display Function, BonsaiViewer21 Add Panels, Bonsa
 | GlobalId link for the Map chart | `use-element-guids = true` → element `id` = GlobalId; every `<g>` also always carries `ifc:guid` = GlobalId and `ifc:name` = Name |
 | Space labels at the centre of each shape | `print-space-names = true` (and `print-space-areas = true`) → `<text text-anchor="middle">` per IfcSpace; for other classes the Map chart reads `ifc:name` (BonsaiViewer25) |
 | Classes to draw (spaces, walls…) | Geometry iterator `include` / `exclude` by IFC class |
-| One file per storey | One serializer run per storey, iterator `include` = the elements of that storey, `svg-without-storeys = true` |
+| One file per storey | One serializer run per storey, iterator `include` = the elements of that storey (GlobalId filter file + an explicit entity filter, else IfcConvert keeps only IfcSpace in an SVG); `svg-without-storeys` must **not** be set, it empties the plan when run from IfcConvert |
 | Merge several storeys in one file (phase 2) | One run, all storeys as `<g class="section">` sections in a single SVG |
 | Reflected plan view (phase 2) | `svg-mirror-y = true` |
 
@@ -53,7 +53,7 @@ Modal window opened by **Generate SVG** / **Generate SVG Plans…**:
 
 ### Generation rules
 
-- For each checked storey, the existing serializer produces one `.svg` file in the output folder: one geometry-iterator run restricted to the elements of that storey belonging to the checked classes, with the Bonsai drawer's tuning (`svg-without-storeys`, `svg-write-poly`, `svg-poly`, `svg-project`, embedded CSS so the file is standalone and hand-editable).
+- For each checked storey, the existing serializer produces one `.svg` file in the output folder: one geometry-iterator run restricted to the elements of that storey belonging to the checked classes, with the Bonsai drawer's tuning (`svg-write-poly`, `svg-poly`, `svg-project`, embedded CSS so the file is standalone and hand-editable).
 - The serializer classifies every element against the cut plane: **cut** elements (spaces, walls…) are filled shapes (`class="cut IfcWall"`), the rest are **projection** outlines (`class="projection"`).
 - Every element group is `<g id="<GlobalId>" class="<IfcClass>" ifc:name="…" ifc:guid="…">` (`use-element-guids = true`) — the link used by the Map chart of BonsaiViewer25, for any class.
 - Shapes are drawn in the storey's XY plane, in meters, with an automatic `viewBox`; Y is not flipped by default (`svg-mirror-y` for reflected views).
@@ -111,6 +111,14 @@ Modal window opened by **Generate SVG** / **Generate SVG Plans…**:
 - Decided (2026-11-22): the generation **reuses the existing IfcOpenShell SVG serializer** (`src/serializers/svg_serializer.cpp`; Python `ifcopenshell.geom.serializers.svg` / `ifcopenshell.draw`, already used by the Bonsai drawing module) — cut plane via `section-height-from-storeys` + `section-height` (library default offset 1.2 m), cut fill via `class="cut <IfcClass>"`, GlobalId link via `use-element-guids` + `ifc:guid`. No custom slicing / fill code in BonsaiViewer.
 - Decided (2026-11-22): the cut plane is at *storey elevation + cut height* (default 1.2 m); the plan's Height (Z) in the 3D background is set by BonsaiViewer from these values at document creation — the SVG file itself carries no custom metadata. The generation ignores the current box (BonsaiViewer04).
 - Decided (2026-11-22): walls and the other objects appear as the serializer's cut / projection shapes, one group per object, `id` = GlobalId; the Map chart of BonsaiViewer25 links any of them, not only spaces.
+
+- Decided (2026-11-27): the generation **runs IfcConvert in a separate process** (QProcess), one run per model and per storey; BonsaiViewer finds IfcConvert in its setting, next to the viewer in the build tree (`BUILD/ifcconvert/IfcConvert`) or in the PATH, else asks for it once. Progress bar and **Cancel** (the running process is killed).
+- Decided (2026-11-27): the storeys are the **levels of the Unified Spatial Tree** (BonsaiViewer13), not the IfcBuildingStorey of each model: the window lists the unified levels, each level's elements are the ones below it in the unified tree, and the cut plane is at the **unified level's world elevation + cut height**. The unified tree is computed first if needed.
+- Decided (2026-11-27): **one common SVG per unified storey**, gathering the elements of every model on that storey: IfcConvert draws each model with the federation placement of the model (`--model-offset`, `--model-rotation`), so all the drawings share the world frame of the federated 3D view; the SVGs are then merged into one file — the header and CSS of the first model, then one `<g class="model" ifc:model="<model>">` group per model.
+- Decided (2026-11-27): **classes**: IfcSpace is checked by default and the user can add any class present in the loaded models (walls, doors, windows, slabs, columns…) — the classes are no longer limited to IfcSpace in phase 1.
+- Decided (2026-11-27): file name `<Storey>.svg` with safe characters; output folder **`SVG/` beside the `.ifcfed`**, or beside the first model when no project is saved.
+- Decided (2026-11-27): an optional **Filter (IDS)** in the SVG Generation window (the IDS editor of the chart filters, BonsaiViewer25, and of the filter layers, BonsaiViewer24): the elements drawn are those under the unified storey, of a checked class **and** passing the IDS; without an IDS nothing changes. The filter reaches IfcConvert as the same GlobalId list; the report counts the elements the IDS leaves out.
+- Proposed (2026-11-27, to confirm): cut height 1.2 m for all the storeys, changeable per storey (implemented); the serializer's CSS kept as is (implemented); CTRL+Z removes the documents from the tree only, the files staying on disk (not implemented yet).
 
 ## Open Subject
 

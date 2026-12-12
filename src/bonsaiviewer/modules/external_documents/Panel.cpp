@@ -61,8 +61,12 @@ ExternalDocumentsPanel::ExternalDocumentsPanel(QWidget* parent)
     auto* import_button = makeToolButton("Import", ":/icons/floppy-disk-arrow-in.svg",
                                          "Import external documents: tables (.xlsx/.csv) and 2D plans (.pdf)",
                                          toolbar);
+    // BonsaiViewer43: the SVG plans of the unified storeys.
+    generate_button_ = makeToolButton("Generate SVG", ":/icons/planimetry.svg",
+                                      "Generate the SVG plans of the storeys of the loaded models", toolbar);
     toolbar_layout->addWidget(folder_button);
     toolbar_layout->addWidget(import_button);
+    toolbar_layout->addWidget(generate_button_);
     toolbar_layout->addStretch(1);
     section->addBodyWidget(toolbar);
 
@@ -76,6 +80,12 @@ ExternalDocumentsPanel::ExternalDocumentsPanel(QWidget* parent)
 
     connect(folder_button, &QToolButton::clicked, this, &ExternalDocumentsPanel::addFolderRequested);
     connect(import_button, &QToolButton::clicked, this, &ExternalDocumentsPanel::importRequested);
+    connect(generate_button_, &QToolButton::clicked, this, &ExternalDocumentsPanel::generateSvgRequested);
+    setGenerateEnabled(false);
+}
+
+void ExternalDocumentsPanel::setGenerateEnabled(bool enabled) {
+    generate_button_->setEnabled(enabled);
 }
 
 } // namespace bonsaiviewer::modules::external_documents

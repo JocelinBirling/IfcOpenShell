@@ -28,6 +28,8 @@
 #include <QHash>
 #include <QImage>
 #include <QObject>
+#include <utility>
+#include <vector>
 
 class QTreeWidget;
 class QTreeWidgetItem;
@@ -68,6 +70,14 @@ public:
                           ExternalDocumentsPanel* panel,
                           ExternalGridPanel* grid,
                           QObject* parent = nullptr);
+
+    // BonsaiViewer43: generated SVG plans become 2D Plan documents of
+    // `folder_id`, their Height (Z) preset (path, height).
+    void addGeneratedPlans(const std::vector<std::pair<QString, double>>& plans, const QString& folder_id);
+
+signals:
+    // Generate SVG (toolbar) / Generate SVG Plans… (root or folder menu).
+    void generateSvgRequested(const QString& folder_id);
 
 private:
     // Tree.
