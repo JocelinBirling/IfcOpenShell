@@ -65,11 +65,11 @@ ModelPlacement placementFromMatrix(const double m[4][4]) {
 QStringList ifcConvertArguments(const ConvertJob& job) {
     QStringList arguments;
     // The serializer settings of the Bonsai drawer (BonsaiViewer43, Reused
-    // engine): GlobalId link, names of the spaces, one plan without storeys.
+    // engine): GlobalId link, names of the spaces. The storey drawing is kept:
+    // --svg-without-storeys leaves the plan empty when run from IfcConvert.
     arguments << "-y" << "-q"
               << "--use-element-guids"
               << "--svg-xmlns"
-              << "--svg-without-storeys"
               << "--svg-poly"
               << "--svg-write-poly"
               << "--print-space-names";
@@ -81,6 +81,9 @@ QStringList ifcConvertArguments(const ConvertJob& job) {
     const auto& r = job.placement.rotation;
     arguments << QString("--model-offset=%1;%2;%3").arg(number(t[0]), number(t[1]), number(t[2]));
     arguments << QString("--model-rotation=%1;%2;%3;%4").arg(number(r[0]), number(r[1]), number(r[2]), number(r[3]));
+    // An explicit entity filter: without one, IfcConvert keeps only the
+    // IfcSpace in an SVG and the other checked classes would be dropped.
+    arguments << "--exclude" << "entities" << "IfcOpeningElement";
     arguments << QString("--filter-file=%1").arg(job.filter_path);
     arguments << job.ifc_path << job.svg_path;
     return arguments;

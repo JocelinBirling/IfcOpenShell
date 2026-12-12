@@ -67,6 +67,10 @@ int main() {
         check(args.contains("--section-height=4.2"), "the cut plane");
         check(args.contains("--model-offset=1;2;3") && args.contains("--model-rotation=0;0;0;1"), "the placement of the model");
         check(args.contains("--filter-file=/tmp/f.txt"), "the filter file");
+        check(!args.contains("--svg-without-storeys"), "the storey drawing is kept (else the plan is empty)");
+        check(args.indexOf("--exclude") >= 0 && args.indexOf("--exclude") < args.indexOf("--filter-file=/tmp/f.txt")
+                  && args.mid(args.indexOf("--exclude") + 1, 2) == QStringList({"entities", "IfcOpeningElement"}),
+              "an explicit entity filter, so that the classes other than IfcSpace are drawn");
         check(args.size() >= 2 && args[args.size() - 2] == "/m/a.ifc" && args.last() == "/out/a.svg", "input then output last");
         job.space_names = false;
         check(!ifcConvertArguments(job).contains("--print-space-names"), "no space names on request");

@@ -35,7 +35,7 @@ Related specs: BonsaiViewer02 Display Function, BonsaiViewer21 Add Panels, Bonsa
 | GlobalId link for the Map chart | `use-element-guids = true` → element `id` = GlobalId; every `<g>` also always carries `ifc:guid` = GlobalId and `ifc:name` = Name |
 | Space labels at the centre of each shape | `print-space-names = true` (and `print-space-areas = true`) → `<text text-anchor="middle">` per IfcSpace; for other classes the Map chart reads `ifc:name` (BonsaiViewer25) |
 | Classes to draw (spaces, walls…) | Geometry iterator `include` / `exclude` by IFC class |
-| One file per storey | One serializer run per storey, iterator `include` = the elements of that storey, `svg-without-storeys = true` |
+| One file per storey | One serializer run per storey, iterator `include` = the elements of that storey (GlobalId filter file + an explicit entity filter, else IfcConvert keeps only IfcSpace in an SVG); `svg-without-storeys` must **not** be set, it empties the plan when run from IfcConvert |
 | Merge several storeys in one file (phase 2) | One run, all storeys as `<g class="section">` sections in a single SVG |
 | Reflected plan view (phase 2) | `svg-mirror-y = true` |
 
@@ -53,7 +53,7 @@ Modal window opened by **Generate SVG** / **Generate SVG Plans…**:
 
 ### Generation rules
 
-- For each checked storey, the existing serializer produces one `.svg` file in the output folder: one geometry-iterator run restricted to the elements of that storey belonging to the checked classes, with the Bonsai drawer's tuning (`svg-without-storeys`, `svg-write-poly`, `svg-poly`, `svg-project`, embedded CSS so the file is standalone and hand-editable).
+- For each checked storey, the existing serializer produces one `.svg` file in the output folder: one geometry-iterator run restricted to the elements of that storey belonging to the checked classes, with the Bonsai drawer's tuning (`svg-write-poly`, `svg-poly`, `svg-project`, embedded CSS so the file is standalone and hand-editable).
 - The serializer classifies every element against the cut plane: **cut** elements (spaces, walls…) are filled shapes (`class="cut IfcWall"`), the rest are **projection** outlines (`class="projection"`).
 - Every element group is `<g id="<GlobalId>" class="<IfcClass>" ifc:name="…" ifc:guid="…">` (`use-element-guids = true`) — the link used by the Map chart of BonsaiViewer25, for any class.
 - Shapes are drawn in the storey's XY plane, in meters, with an automatic `viewBox`; Y is not flipped by default (`svg-mirror-y` for reflected views).
